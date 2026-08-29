@@ -9,7 +9,7 @@ class NaderVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            val builder = VpnService.Builder(this)
+            val builder = android.net.VpnService.Builder(this)
             builder.setSession("NaderVPN")
             builder.addAddress("10.0.0.2", 32)
             builder.addRoute("0.0.0.0", 0)
