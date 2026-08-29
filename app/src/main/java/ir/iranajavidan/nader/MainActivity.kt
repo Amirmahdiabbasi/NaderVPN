@@ -24,9 +24,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import ir.iranajavidan.nader.vpn.NaderVpnService
 
-class ConfigStore(context: Context) {
+class ConfigStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("vpn_config_prefs", Context.MODE_PRIVATE)
-    fun name(): String = prefs.getString("config_name", "هیچ کانفیگی وارد نشده") ?: "هیچ کانفیگی وارد نشده"
+    fun name(): String = prefs.getString("config_name", "هیچ کانفیگ وارد نشده") ?: "هیچ کانفیگ وارد نشده"
     fun config(): String? = prefs.getString("config_text", null)
     fun save(name: String, text: String) {
         prefs.edit().putString("config_name", name).putString("config_text", text).apply()
@@ -37,7 +37,22 @@ class MainActivity : ComponentActivity() {
     private lateinit var store: ConfigStore
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) connect()
+        if (result.resultCode == Activity.RESULT_OK) {
+            val config = store.config()
+            if (!config.isNullOrBlank()) {
+                val intent = Intent(this, NaderVpnService::class.java).apply {
+                    action = NaderVpnService.ACTION_CONNECT
+                    putExtra(NaderVpnService.EXTRA_CONFIG, config)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+                connected.value = true
+                status.value = "متصل شد"
+            }
+        }
     }
 
     private val configPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -46,8 +61,8 @@ class MainActivity : ComponentActivity() {
 
     private var connected = mutableStateOf(false)
     private var status = mutableStateOf("متصل نیست")
-    private var configName = mutableStateOf("هیچ کانفیگی وارد نشده")
-    private var selectedMode = mutableStateOf("V2Ray / WireGuard استاندارد")
+    private var configName = mutableStateOf("هیچ کانفیگ وارد نشده")
+    private var selectedNode = mutableStateOf("V2Ray / WireGuard استاندارد")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +72,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
-                    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0F0F13)) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color(0xFF0F0F13)
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -65,10 +83,10 @@ class MainActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Spacer(modifier = Modifier.height(20.dp))
-                            Text("نادِر", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, color = Color(0xFFFFD700))
-                            Text("@iranajavidan کانال ایران جاویدان", fontSize = 13.sp, color = Color.LightGray)
+                            Text("نادِر", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("@iranajavidan ،کانال ایران جاویدان", fontSize = 13.sp, color = Color.LightGray)
                             Text("ساخته: امیرمهدی عباسی", fontSize = 12.sp, color = Color.Gray)
-                            Text("برای آزادی", style = MaterialTheme.typography.titleLarge, color = Color(0xFFFF8C00))
+                            Text("برای آزادی", style = MaterialTheme.typography.titleLarge, color = Color(0xFFFFBCC0))
 
                             Spacer(modifier = Modifier.height(25.dp))
 
@@ -81,19 +99,19 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(status.value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = if(connected.value) Color.Green else Color.White)
+                                    Text(status.value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text("کانفیگ: ${configName.value}", fontSize = 13.sp, color = Color.LightGray)
-                                    Text("حالت: ${selectedMode.value}", fontSize = 11.sp, color = Color(0xFFFFD700))
-                                    
+                                    Text("حالت: ${selectedNode.value}", fontSize = 11.sp, color = Color(0xFFFFD700))
+
                                     Spacer(modifier = Modifier.height(16.dp))
 
                                     Button(
                                         onClick = { if (connected.value) disconnect() else requestConnect() },
                                         modifier = Modifier.size(width = 180.dp, height = 50.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = if(connected.value) Color(0xFFD32F2F) else Color(0xFF7C4DFF))
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (connected.value) Color(0xFFCF6679) else Color(0xFF03DAC6))
                                     ) {
-                                        Text(if (connected.value) "قطع اتصال" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                        Text(if (connected.value) "قطع اتصال" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                                     }
                                 }
                             }
@@ -105,25 +123,27 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("وارد کردن کانفیگ / لینک ساب V2Ray", color = Color.White)
+                                Text("ورود کانفیگ / لینک ساب", color = Color.White)
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier.height(8.dp))
 
                             OutlinedButton(
-                                onClick = { 
-                                    selectedMode.value = if (selectedMode.value.contains("ترکیبی")) "V2Ray / WireGuard استاندارد" else "حالت ترکیبی پیشرفته (سایفون + V2Ray)"
+                                onClick = {
+                                    selectedNode.value = if (selectedNode.value.contains("ترکمن")) "V2Ray / WireGuard استاندارد" else "ترکمن (سایفون)"
                                 },
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8C00))
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFBCC0))
                             ) {
-                                Text(if (selectedMode.value.contains("ترکیبی")) "غیرفعال‌سازی حالت ترکیبی" else "فعال‌سازی حالت ترکیبی (سایفون)")
+                                Text(if (selectedNode.value.contains("ترکمن")) "غیرفعال‌سازی حالت ترکمن" else "فعال‌سازی حالت ترکمن (سایفون)")
                             }
 
-                            TextButton(onClick = {
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
-                            }) {
+                            TextButton(
+                                onClick = {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
+                                }
+                            ) {
                                 Text("ورود به کانال ایران جاویدان", color = Color(0xFF64B5F6))
                             }
 
@@ -144,8 +164,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         val intent = VpnService.prepare(this)
-        if (intent != null) vpnPermission.launch(intent)
-        else connect()
+        if (intent != null) {
+            vpnPermission.launch(intent)
+        } else {
+            connect()
+        }
     }
 
     private fun connect() {
