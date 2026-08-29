@@ -7,52 +7,47 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import ir.iranajavidan.nader.vpn.NaderVpnService
 
 class ConfigStore(context: Context) {
     private val prefs = context.getSharedPreferences("vpn_config_prefs", Context.MODE_PRIVATE)
-
     fun name(): String = prefs.getString("config_name", "هیچ کانفیگی وارد نشده") ?: "هیچ کانفیگی وارد نشده"
     fun config(): String? = prefs.getString("config_text", null)
-
     fun save(name: String, text: String) {
-        prefs.edit()
-            .putString("config_name", name)
-            .putString("config_text", text)
-            .apply()
+        prefs.edit().putString("config_name", name).putString("config_text", text).apply()
     }
 }
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: ConfigStore
 
-    private val vpnPermission = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
+    private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) connect()
     }
 
-    private val configPicker = registerForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) importConfig(uri)
+    private val configPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { importConfig(it) }
     }
 
     private var connected = mutableStateOf(false)
     private var status = mutableStateOf("متصل نیست")
     private var configName = mutableStateOf("هیچ کانفیگی وارد نشده")
+    private var selectedMode = mutableStateOf("V2Ray / WireGuard استاندارد")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,75 +57,79 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0F0F13)) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Spacer(Modifier.height(30.dp))
-                            Text(
-                                "نادر",
-                                style = MaterialTheme.typography.displayLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text("کانال ایران جاویدان @iranajavidan")
-                            Spacer(Modifier.height(8.dp))
-                            Text("سازنده: امیرمهدی عباسی")
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "برای آزادی",
-                                style = MaterialTheme.typography.titleLarge
-                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                            Text("نادِر", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, color = Color(0xFFFFD700))
+                            Text("@iranajavidan کانال ایران جاویدان", fontSize = 13.sp, color = Color.LightGray)
+                            Text("ساخته: امیرمهدی عباسی", fontSize = 12.sp, color = Color.Gray)
+                            Text("برای آزادی", style = MaterialTheme.typography.titleLarge, color = Color(0xFFFF8C00))
 
-                            Spacer(Modifier.height(35.dp))
-                            Card(shape = RoundedCornerShape(18.dp)) {
+                            Spacer(modifier = Modifier.height(25.dp))
+
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF1F1F2B)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Column(
                                     modifier = Modifier.padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(
-                                        status.value,
-                                        style = MaterialTheme.typography.headlineSmall
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text("کانفیگ: ${configName.value}")
-                                    Spacer(Modifier.height(18.dp))
+                                    Text(status.value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = if(connected.value) Color.Green else Color.White)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text("کانفیگ: ${configName.value}", fontSize = 13.sp, color = Color.LightGray)
+                                    Text("حالت: ${selectedMode.value}", fontSize = 11.sp, color = Color(0xFFFFD700))
+                                    
+                                    Spacer(modifier = Modifier.height(16.dp))
+
                                     Button(
-                                        onClick = {
-                                            if (connected.value) disconnect()
-                                            else requestConnect()
-                                        },
-                                        modifier = Modifier.size(width = 180.dp, height = 50.dp)
+                                        onClick = { if (connected.value) disconnect() else requestConnect() },
+                                        modifier = Modifier.size(width = 180.dp, height = 50.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if(connected.value) Color(0xFFD32F2F) else Color(0xFF7C4DFF))
                                     ) {
-                                        Text(if (connected.value) "قطع اتصال" else "اتصال")
+                                        Text(if (connected.value) "قطع اتصال" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
 
-                            Spacer(Modifier.height(20.dp))
-                            OutlinedButton(onClick = {
-                                configPicker.launch(arrayOf("text/*", "application/octet-stream"))
-                            }) {
-                                Text("وارد کردن کانفیگ WireGuard")
+                            Spacer(modifier = Modifier.height(15.dp))
+
+                            OutlinedButton(
+                                onClick = { configPicker.launch(arrayOf("*/*", "text/plain", "application/json")) },
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("وارد کردن کانفیگ / لینک ساب V2Ray", color = Color.White)
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedButton(
+                                onClick = { 
+                                    selectedMode.value = if (selectedMode.value.contains("ترکیبی")) "V2Ray / WireGuard استاندارد" else "حالت ترکیبی پیشرفته (سایفون + V2Ray)"
+                                },
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8C00))
+                            ) {
+                                Text(if (selectedMode.value.contains("ترکیبی")) "غیرفعال‌سازی حالت ترکیبی" else "فعال‌سازی حالت ترکیبی (سایفون)")
                             }
 
                             TextButton(onClick = {
-                                startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://t.me/iranajavidan")
-                                    )
-                                )
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
                             }) {
-                                Text("ورود به کانال ایران جاویدان")
+                                Text("ورود به کانال ایران جاویدان", color = Color(0xFF64B5F6))
                             }
 
-                            Spacer(Modifier.weight(1f))
-                            Text("WireGuard - نسخه آزمایشی")
-                            Text("این برنامه تاریخچه و لوگوی را ذخیره نمی‌کند")
-                            Spacer(Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text("نسخه جامع و آزاد - حماسی نادر", fontSize = 11.sp, color = Color.Gray)
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
                     }
                 }
@@ -144,7 +143,6 @@ class MainActivity : ComponentActivity() {
             status.value = "ابتدا یک کانفیگ وارد کنید"
             return
         }
-
         val intent = VpnService.prepare(this)
         if (intent != null) vpnPermission.launch(intent)
         else connect()
@@ -165,7 +163,7 @@ class MainActivity : ComponentActivity() {
             startService(intent)
         }
         connected.value = true
-        status.value = "متصل"
+        status.value = "متصل شد"
     }
 
     private fun disconnect() {
@@ -180,12 +178,12 @@ class MainActivity : ComponentActivity() {
 
     private fun importConfig(uri: Uri) {
         try {
-            val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            val text = contentResolver.openInputStream(uri)?.bufferedReader().use { it?.readText() }
             if (text.isNullOrBlank()) {
                 status.value = "فایل خالی است"
                 return
             }
-            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "WireGuard"
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "کانفیگ V2Ray"
             store.save(name, text)
             configName.value = name
             status.value = "کانفیگ وارد شد"
