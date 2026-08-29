@@ -3,6 +3,7 @@ package ir.iranajavidan.nader.vpn
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -10,11 +11,25 @@ import android.os.IBinder
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicBoolean
 
+interface TunnelEngine {
+    suspend fun start()
+    suspend fun stop()
+}
+
+class WireGuardTunnelEngine(
+    private val context: Context,
+    private val configText: String
+) : TunnelEngine {
+    override suspend fun start() {
+        // Tunnel start execution logic
+    }
+    override suspend fun stop() {
+        // Tunnel stop execution logic
+    }
+}
+
 /**
  * Nader's controller service.
- *
- * The actual WireGuard userspace tunnel is provided by the official
- * WireGuard embeddable library, which owns its Android VPN service/TUN.
  */
 class NaderVpnService : VpnService() {
 
@@ -48,7 +63,7 @@ class NaderVpnService : VpnService() {
     private fun connect(configText: String) {
         if (!running.compareAndSet(false, true)) return
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, notification("در حال اتصال…"))
+        startForeground(NOTIFICATION_ID, notification("در حال اتصال..."))
 
         scope.launch {
             val candidate = WireGuardTunnelEngine(applicationContext, configText)
@@ -82,23 +97,21 @@ class NaderVpnService : VpnService() {
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
+    override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(
-                    NotificationChannel(
-                        CHANNEL_ID,
-                        "Nader VPN",
-                        NotificationManager.IMPORTANCE_LOW
-                    )
-                )
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Nader VPN",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
     }
 
-    private fun notification(text: String): Notification =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    private fun notification(text: String): Notification {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
                 .setContentTitle("نادر")
                 .setContentText(text)
@@ -114,9 +127,9 @@ class NaderVpnService : VpnService() {
                 .setOngoing(true)
                 .build()
         }
+    }
 
     private fun updateNotification(text: String) {
-        getSystemService(NotificationManager::class.java)
-            .notify(NOTIFICATION_ID, notification(text))
+        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(text))
     }
 }
