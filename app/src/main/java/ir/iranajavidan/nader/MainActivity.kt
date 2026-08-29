@@ -1,9 +1,10 @@
 package ir.iranajavidan.nader
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
-import android.net.VpnService
 import android.net.Uri
+import android.net.VpnService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,13 +15,27 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import ir.iranajavidan.nader.vpn.WireGuardEngine
-import ir.iranajavidan.nader.storage.ConfigStore
+import ir.iranajavidan.nader.vpn.NaderVpnService
+
+class ConfigStore(context: Context) {
+    private val prefs = context.getSharedPreferences("vpn_config_prefs", Context.MODE_PRIVATE)
+
+    fun name(): String = prefs.getString("config_name", "هیچ کانفیگی وارد نشده") ?: "هیچ کانفیگی وارد نشده"
+    fun config(): String? = prefs.getString("config_text", null)
+
+    fun save(name: String, text: String) {
+        prefs.edit()
+            .putString("config_name", name)
+            .putString("config_text", text)
+            .apply()
+    }
+}
 
 class MainActivity : ComponentActivity() {
-    private lateinit var engine: WireGuardEngine
     private lateinit var store: ConfigStore
 
     private val vpnPermission = registerForActivityResult(
@@ -41,30 +56,44 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        engine = WireGuardEngine(this)
         store = ConfigStore(this)
         configName.value = store.name()
 
         setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
-                    Surface(Modifier.fillMaxSize()) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
                         Column(
-                            Modifier.fillMaxSize().padding(20.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Spacer(Modifier.height(30.dp))
-                            Text("نادر", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold)
-                            Text("کانال ایران جاویدان • @iranajavidan")
+                            Text(
+                                "نادر",
+                                style = MaterialTheme.typography.displayLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("کانال ایران جاویدان @iranajavidan")
                             Spacer(Modifier.height(8.dp))
                             Text("سازنده: امیرمهدی عباسی")
                             Spacer(Modifier.height(6.dp))
-                            Text("برای آزادی", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "برای آزادی",
+                                style = MaterialTheme.typography.titleLarge
+                            )
 
                             Spacer(Modifier.height(35.dp))
                             Card(shape = RoundedCornerShape(18.dp)) {
-                                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(status.value, style = MaterialTheme.typography.headlineSmall)
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        status.value,
+                                        style = MaterialTheme.typography.headlineSmall
+                                    )
                                     Spacer(Modifier.height(8.dp))
                                     Text("کانفیگ: ${configName.value}")
                                     Spacer(Modifier.height(18.dp))
@@ -73,7 +102,7 @@ class MainActivity : ComponentActivity() {
                                             if (connected.value) disconnect()
                                             else requestConnect()
                                         },
-                                        modifier = Modifier.size(width = 180.dp, height = 56.dp)
+                                        modifier = Modifier.size(width = 180.dp, height = 50.dp)
                                     ) {
                                         Text(if (connected.value) "قطع اتصال" else "اتصال")
                                     }
@@ -88,14 +117,19 @@ class MainActivity : ComponentActivity() {
                             }
 
                             TextButton(onClick = {
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
+                                startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://t.me/iranajavidan")
+                                    )
+                                )
                             }) {
                                 Text("ورود به کانال ایران جاویدان")
                             }
 
                             Spacer(Modifier.weight(1f))
-                            Text("نسخه آزمایشی • WireGuard")
-                            Text("این برنامه تاریخچه وب‌گردی را ذخیره نمی‌کند.")
+                            Text("WireGuard - نسخه آزمایشی")
+                            Text("این برنامه تاریخچه و لوگوی را ذخیره نمی‌کند")
                             Spacer(Modifier.height(20.dp))
                         }
                     }
@@ -119,30 +153,29 @@ class MainActivity : ComponentActivity() {
     private fun connect() {
         val config = store.config()
         if (config.isNullOrBlank()) return
-        status.value = "در حال اتصال…"
-        Thread {
-            val result = engine.connect(config)
-            runOnUiThread {
-                if (result.isSuccess) {
-                    connected.value = true
-                    status.value = "متصل"
-                } else {
-                    connected.value = false
-                    status.value = "اتصال ناموفق"
-                }
-            }
-        }.start()
+        status.value = "در حال اتصال..."
+
+        val intent = Intent(this, NaderVpnService::class.java).apply {
+            action = NaderVpnService.ACTION_CONNECT
+            putExtra(NaderVpnService.EXTRA_CONFIG, config)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+        connected.value = true
+        status.value = "متصل"
     }
 
     private fun disconnect() {
-        status.value = "در حال قطع…"
-        Thread {
-            engine.disconnect()
-            runOnUiThread {
-                connected.value = false
-                status.value = "متصل نیست"
-            }
-        }.start()
+        status.value = "در حال قطع..."
+        val intent = Intent(this, NaderVpnService::class.java).apply {
+            action = NaderVpnService.ACTION_DISCONNECT
+        }
+        startService(intent)
+        connected.value = false
+        status.value = "متصل نیست"
     }
 
     private fun importConfig(uri: Uri) {
