@@ -1,6 +1,5 @@
 package ir.iranajavidan.nader.vpn
 
-import android.app.Service
 import android.content.Intent
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
@@ -10,11 +9,11 @@ class NaderVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            vpnInterface = Builder()
-                .setSession("NaderVPN")
-                .addAddress("10.0.0.2", 32)
-                .addRoute("0.0.0.0", 0)
-                .establish()
+            val builder = VpnService.Builder(this)
+            builder.setSession("NaderVPN")
+            builder.addAddress("10.0.0.2", 32)
+            builder.addRoute("0.0.0.0", 0)
+            vpnInterface = builder.establish()
         } catch (e: Exception) {
             e.printStackTrace()
         }
