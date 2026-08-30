@@ -76,7 +76,23 @@ jobs:
           unzip -o inspect/classes.jar -d inspect/classes
 
           echo "===== LIBXRAY API CLASSES ====="
-          find inspect/classes -type f -name "*.class" | sort
+          find inspect/classes/libXray -type f -name "*.class" | sort
+
+          echo "===== LIBXRAY PUBLIC API ====="
+
+          for class in \
+            libXray.LibXray \
+            libXray.RunXrayRequest \
+            libXray.TestXrayRequest \
+            libXray.GetXrayStateResponse \
+            libXray.DialerController \
+            libXray.ConvertShareLinksToXrayJsonRequest \
+            libXray.ConvertShareLinksToXrayJsonResponse
+          do
+            echo ""
+            echo "===== $class ====="
+            javap -classpath inspect/classes -public "$class" || true
+          done
 
       - name: Upload Android AAR
         uses: actions/upload-artifact@v7
