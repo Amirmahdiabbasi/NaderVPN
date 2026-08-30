@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                                 Text("ورود کانفیگ / لینک ساب", color = Color.White)
                             }
 
-                            Spacer(modifier.height(8.dp))
+                   Spacer(modifier = Modifier.height(8.dp))
 
                             OutlinedButton(
                                 onClick = {
