@@ -2,31 +2,109 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    permissions:
+      contents: read
+
+    env:
+      NDK_VERSION: r29
 
     steps:
-    - uses: actions/checkout@v4
 
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-        cache: gradle
+      # دریافت پروژه نادر
+      - name: Checkout NaderVPN
+        uses: actions/checkout@v4
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
+      # دریافت سورس libXray
+      - name: Checkout libXray
+        uses: actions/checkout@v4
+        with:
+          repository: XTLS/libXray
+          ref: main
+          path: libXray
 
-    - name: Build Debug APK
-      run: ./gradlew assembleDebug
+      # Python
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
 
-    - name: Upload APK Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: NaderVPN-Debug-APK
-        path: app/build/outputs/apk/debug/app-debug.apk
+      # Go
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # Java 21 برای ساخت libXray
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Android SDK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      # Android NDK
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+
+      # دریافت وابستگی‌های Go
+      - name: Download Xray Go modules
+        working-directory: libXray
+        run: |
+          go mod download
+
+      # ساخت libXray.aar
+      - name: Build libXray
+        working-directory: libXray
+        run: |
+          python3 build/main.py android
+
+      # بررسی ساخته‌شدن AAR
+      - name: Verify libXray
+        run: |
+          test -f libXray/libXray.aar
+          ls -lh libXray/libXray.aar
+
+      # قرار دادن AAR داخل پروژه نادر
+      - name: Install libXray AAR
+        run: |
+          mkdir -p app/libs
+          cp libXray/libXray.aar app/libs/libXray.aar
+          ls -lh app/libs/libXray.aar
+
+      # Java 17 برای Gradle پروژه نادر
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: temurin
+          cache: gradle
+
+      # اجازه اجرای Gradle
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # ساخت APK
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      # آپلود APK
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NaderVPN-Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
