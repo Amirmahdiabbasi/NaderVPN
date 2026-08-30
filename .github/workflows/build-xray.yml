@@ -1,14 +1,14 @@
-name: Build libXray Android
+name: Build Android APK
 
 on:
+  push:
+    branches: ["main"]
   workflow_dispatch:
 
 jobs:
-  build-xray:
-    name: Build Xray for Android
+  build:
     runs-on: ubuntu-24.04
-
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     permissions:
       contents: read
@@ -17,6 +17,9 @@ jobs:
       NDK_VERSION: r29
 
     steps:
+      - name: Checkout NaderVPN
+        uses: actions/checkout@v6
+
       - name: Checkout libXray
         uses: actions/checkout@v6
         with:
@@ -34,7 +37,7 @@ jobs:
         with:
           go-version: stable
 
-      - name: Setup Java
+      - name: Setup Java 21
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -49,29 +52,38 @@ jobs:
           ndk-version: ${{ env.NDK_VERSION }}
           add-to-path: true
 
-      - name: Download Go modules
+      - name: Download Xray Go modules
         working-directory: libXray
         run: |
           go mod download
 
-      - name: Build libXray Android
+      - name: Build libXray
         working-directory: libXray
         run: |
           python3 build/main.py android
 
-      - name: Verify AAR
-        working-directory: libXray
+      - name: Install libXray AAR
         run: |
-          test -f libXray.aar
-          test -f libXray-sources.jar
-          ls -lh libXray.aar
-          ls -lh libXray-sources.jar
+          mkdir -p app/libs
+          cp libXray/libXray.aar app/libs/libXray.aar
+          ls -lh app/libs/libXray.aar
 
-      - name: Upload Android AAR
+      - name: Setup JDK 17 for Android
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: libxray-android
-          path: |
-            libXray/libXray.aar
-            libXray/libXray-sources.jar
+          name: NaderVPN-Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
