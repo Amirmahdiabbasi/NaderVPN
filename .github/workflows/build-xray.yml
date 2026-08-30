@@ -1,14 +1,13 @@
-name: Build Android APK
+name: Build libXray Android
 
 on:
-  push:
-    branches: ["main"]
   workflow_dispatch:
 
 jobs:
-  build:
+  build-xray:
+    name: Build Xray for Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
 
     permissions:
       contents: read
@@ -17,9 +16,6 @@ jobs:
       NDK_VERSION: r29
 
     steps:
-      - name: Checkout NaderVPN
-        uses: actions/checkout@v6
-
       - name: Checkout libXray
         uses: actions/checkout@v6
         with:
@@ -37,7 +33,7 @@ jobs:
         with:
           go-version: stable
 
-      - name: Setup Java 21
+      - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -52,42 +48,17 @@ jobs:
           ndk-version: ${{ env.NDK_VERSION }}
           add-to-path: true
 
-      - name: Download Xray Go modules
+      - name: Download Go modules
         working-directory: libXray
         run: |
           go mod download
 
-      - name: Build libXray
+      - name: Build libXray Android
         working-directory: libXray
         run: |
           python3 build/main.py android
 
-      - name: Install libXray AAR
-        run: |
-          mkdir -p app/libs
-          cp libXray/libXray.aar app/libs/libXray.aar
-          ls -lh app/libs/libXray.aar
-
-      - name: Setup JDK 17 for Android
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: NaderVPN-Debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-                - name: Verify AAR
+      - name: Verify AAR
         working-directory: libXray
         run: |
           test -f libXray.aar
@@ -98,12 +69,14 @@ jobs:
       - name: Inspect libXray API
         working-directory: libXray
         run: |
-          mkdir -p inspect
-          unzip -o libXray.aar classes.jar -d inspect
+          rm -rf inspect
           mkdir -p inspect/classes
+
+          unzip -o libXray.aar classes.jar -d inspect
           unzip -o inspect/classes.jar -d inspect/classes
-          echo "===== libXray classes ====="
-          find inspect/classes -type f | sort | grep '\.class$'
+
+          echo "===== LIBXRAY API CLASSES ====="
+          find inspect/classes -type f -name "*.class" | sort
 
       - name: Upload Android AAR
         uses: actions/upload-artifact@v7
