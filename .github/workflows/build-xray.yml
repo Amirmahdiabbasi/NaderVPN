@@ -50,13 +50,11 @@ jobs:
 
       - name: Download Go modules
         working-directory: libXray
-        run: |
-          go mod download
+        run: go mod download
 
       - name: Build libXray Android
         working-directory: libXray
-        run: |
-          python3 build/main.py android
+        run: python3 build/main.py android
 
       - name: Verify AAR
         working-directory: libXray
@@ -66,75 +64,37 @@ jobs:
           ls -lh libXray.aar
           ls -lh libXray-sources.jar
 
-      - name: Inspect libXray API
+      - name: Extract AAR
         working-directory: libXray
         run: |
           rm -rf inspect
           mkdir -p inspect/classes
-
           unzip -o libXray.aar classes.jar -d inspect
           unzip -o inspect/classes.jar -d inspect/classes
 
-          echo "===== LIBXRAY API CLASSES ====="
-          find inspect/classes/libXray -type f -name "*.class" | sort
-
-          echo "===== LIBXRAY PUBLIC API ====="
-
-          for class in \
-            libXray.LibXray \
-            libXray.RunXrayRequest \
-            libXray.TestXrayRequest \
-            libXray.GetXrayStateResponse \
-            libXray.DialerController \
-            libXray.ConvertShareLinksToXrayJsonRequest \
-            libXray.ConvertShareLinksToXrayJsonResponse
-          do
-            echo ""
-            echo "===== $class ====="
-            javap -classpath inspect/classes -public "$class" || true
-          done
-
-      - name: Export libXray API
+      - name: Inspect libXray API
         working-directory: libXray
         run: |
           mkdir -p api
 
-          {
-            echo "===== LIBXRAY API ====="
-            echo ""
-            echo "===== CLASSES ====="
-            find inspect/classes/libXray -type f -name "*.class" | sort
+          echo "===== ALL LIBXRAY CLASSES =====" | tee api/libxray-api.txt
+          find inspect/classes/libXray -type f -name "*.class" | sort | tee -a api/libxray-api.txt
 
-            echo ""
-            echo "===== LIBXRAY ====="
-            javap -classpath inspect/classes -public libXray.LibXray
+          echo "" | tee -a api/libxray-api.txt
+          echo "===== PUBLIC API =====" | tee -a api/libxray-api.txt
 
-            echo ""
-            echo "===== RUN XRAY REQUEST ====="
-            javap -classpath inspect/classes -public libXray.RunXrayRequest
+          for class in $(find inspect/classes/libXray -type f -name "*.class" \
+            | sed 's#inspect/classes/##;s#/#.#g;s#\.class$##' \
+            | grep -v '\$' | sort); do
 
-            echo ""
-            echo "===== TEST XRAY REQUEST ====="
-            javap -classpath inspect/classes -public libXray.TestXrayRequest
+            echo "" | tee -a api/libxray-api.txt
+            echo "===== $class =====" | tee -a api/libxray-api.txt
+            javap -classpath inspect/classes -public "$class" 2>&1 \
+              | tee -a api/libxray-api.txt
+          done
 
-            echo ""
-            echo "===== GET XRAY STATE RESPONSE ====="
-            javap -classpath inspect/classes -public libXray.GetXrayStateResponse
-
-            echo ""
-            echo "===== DIALER CONTROLLER ====="
-            javap -classpath inspect/classes -public libXray.DialerController
-
-            echo ""
-            echo "===== CONVERT SHARE LINKS REQUEST ====="
-            javap -classpath inspect/classes -public libXray.ConvertShareLinksToXrayJsonRequest
-
-            echo ""
-            echo "===== CONVERT SHARE LINKS RESPONSE ====="
-            javap -classpath inspect/classes -public libXray.ConvertShareLinksToXrayJsonResponse
-          } > api/libxray-api.txt
-
-          echo "===== API FILE CREATED ====="
+          echo ""
+          echo "===== API FILE ====="
           cat api/libxray-api.txt
 
       - name: Upload libXray API
