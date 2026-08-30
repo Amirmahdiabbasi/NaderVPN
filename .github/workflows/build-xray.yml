@@ -87,3 +87,29 @@ jobs:
           name: NaderVPN-Debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+                - name: Verify AAR
+        working-directory: libXray
+        run: |
+          test -f libXray.aar
+          test -f libXray-sources.jar
+          ls -lh libXray.aar
+          ls -lh libXray-sources.jar
+
+      - name: Inspect libXray API
+        working-directory: libXray
+        run: |
+          mkdir -p inspect
+          unzip -o libXray.aar classes.jar -d inspect
+          mkdir -p inspect/classes
+          unzip -o inspect/classes.jar -d inspect/classes
+          echo "===== libXray classes ====="
+          find inspect/classes -type f | sort | grep '\.class$'
+
+      - name: Upload Android AAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: libxray-android
+          path: |
+            libXray/libXray.aar
+            libXray/libXray-sources.jar
+          if-no-files-found: error
