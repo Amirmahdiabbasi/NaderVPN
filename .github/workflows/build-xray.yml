@@ -1,0 +1,77 @@
+name: Build libXray Android
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-xray:
+    name: Build Xray for Android
+    runs-on: ubuntu-24.04
+
+    timeout-minutes: 60
+
+    permissions:
+      contents: read
+
+    env:
+      NDK_VERSION: r29
+
+    steps:
+      - name: Checkout libXray
+        uses: actions/checkout@v6
+        with:
+          repository: XTLS/libXray
+          ref: main
+          path: libXray
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: stable
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+
+      - name: Download Go modules
+        working-directory: libXray
+        run: |
+          go mod download
+
+      - name: Build libXray Android
+        working-directory: libXray
+        run: |
+          python3 build/main.py android
+
+      - name: Verify AAR
+        working-directory: libXray
+        run: |
+          test -f libXray.aar
+          test -f libXray-sources.jar
+          ls -lh libXray.aar
+          ls -lh libXray-sources.jar
+
+      - name: Upload Android AAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: libxray-android
+          path: |
+            libXray/libXray.aar
+            libXray/libXray-sources.jar
+          if-no-files-found: error
