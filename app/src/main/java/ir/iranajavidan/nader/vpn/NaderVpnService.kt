@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
 interface TunnelEngine {
@@ -19,7 +20,7 @@ interface TunnelEngine {
     suspend fun stop()
 }
 
-class WireGuardTunnelEngine(
+class XrayTunnelEngine(
     private val vpnService: VpnService,
     private val configText: String
 ) : TunnelEngine {
@@ -32,6 +33,7 @@ class WireGuardTunnelEngine(
             .setSession("Nader VPN")
             .addAddress("10.0.0.2", 32)
             .addRoute("0.0.0.0", 0)
+            .addRoute("::", 0)
             .addDnsServer("8.8.8.8")
             .setBlocking(true)
 
@@ -40,16 +42,65 @@ class WireGuardTunnelEngine(
         check(vpnInterface != null) {
             "VPN interface establishment failed"
         }
+
+        val fd = vpnInterface!!.fd
+
+        val xrayJson = JSONObject(configText)
+
+        val env = if (xrayJson.has("env")) {
+            xrayJson.getJSONObject("env")
+        } else {
+            JSONObject().also {
+                xrayJson.put("env", it)
+            }
+        }
+
+        env.put("xray.tun.fd", fd)
+
+        val request = JSONObject()
+            .put("apiVersion", 1)
+            .put("method", "runXray")
+            .put(
+                "payload",
+                JSONObject().put(
+                    "configJSON",
+                    xrayJson.toString()
+                )
+            )
+
+        val responseText = invokeXray(request.toString())
+        val response = JSONObject(responseText)
+
+        if (!response.optBoolean("success", false)) {
+            throw IllegalStateException(
+                response.optString("error", "Xray start failed")
+            )
+        }
     }
 
     override suspend fun stop() {
-        vpnInterface?.let {
-            try {
-                it.close()
-            } catch (_: Exception) {
-            }
+        runCatching {
+            val request = JSONObject()
+                .put("apiVersion", 1)
+                .put("method", "stopXray")
 
-            vpnInterface = null
+            invokeXray(request.toString())
+        }
+
+        vpnInterface?.let {
+            runCatching {
+                it.close()
+            }
+        }
+
+        vpnInterface = null
+    }
+
+    private external fun invokeXray(request: String): String
+
+    companion object {
+        init {
+            System.loadLibrary("xray")
         }
     }
 }
@@ -127,13 +178,12 @@ class NaderVpnService : VpnService() {
         scope.launch {
 
             val candidate =
-                WireGuardTunnelEngine(
+                XrayTunnelEngine(
                     this@NaderVpnService,
                     configText
                 )
 
-            val result =
-                candidate.start()
+            val result = candidate.start()
 
             if (result.isSuccess) {
 
@@ -146,11 +196,10 @@ class NaderVpnService : VpnService() {
             } else {
 
                 running.set(false)
-
                 engine = null
 
                 updateNotification(
-                    "اتصال موفق نبود"
+                    "اتصال موفق نبود: ${result.exceptionOrNull()?.message ?: ""}"
                 )
 
                 candidate.stop()
@@ -196,13 +245,6 @@ class NaderVpnService : VpnService() {
         super.onDestroy()
     }
 
-    override fun onBind(
-        intent: Intent?
-    ): android.os.IBinder? {
-
-        return super.onBind(intent)
-    }
-
     private fun createNotificationChannel() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -241,10 +283,10 @@ class NaderVpnService : VpnService() {
         return builder
             .setContentTitle("نادر VPN")
             .setContentText(text)
+            .setOngoing(true)
             .setSmallIcon(
                 android.R.drawable.stat_sys_warning
             )
-            .setOngoing(true)
             .build()
     }
 
