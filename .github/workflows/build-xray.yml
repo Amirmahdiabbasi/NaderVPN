@@ -94,11 +94,33 @@ jobs:
             javap -classpath inspect/classes -public "$class" || true
           done
 
-      - name: Upload Android AAR
-        uses: actions/upload-artifact@v7
-        with:
-          name: libxray-android
-          path: |
-            libXray/libXray.aar
-            libXray/libXray-sources.jar
-          if-no-files-found: error
+      - name: Export libXray API
+        working-directory: libXray
+        run: |
+          mkdir -p api
+
+          {
+            echo "===== LIBXRAY API ====="
+            echo ""
+            echo "===== CLASSES ====="
+            find inspect/classes/libXray -type f -name "*.class" | sort
+
+            echo ""
+            echo "===== LIBXRAY ====="
+            javap -classpath inspect/classes -public libXray.LibXray
+
+            echo ""
+            echo "===== RUN XRAY REQUEST ====="
+            javap -classpath inspect/classes -public libXray.RunXrayRequest
+
+            echo ""
+            echo "===== TEST XRAY REQUEST ====="
+            javap -classpath inspect/classes -public libXray.TestXrayRequest
+
+            echo ""
+            echo "===== GET XRAY STATE RESPONSE ====="
+            javap -classpath inspect/classes -public libXray.GetXrayStateResponse
+
+            echo ""
+            echo "===== DIALER CONTROLLER ====="
+            javap -classpath inspect/classes -public lib
