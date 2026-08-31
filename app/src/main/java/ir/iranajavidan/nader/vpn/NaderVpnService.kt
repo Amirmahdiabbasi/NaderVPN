@@ -143,7 +143,7 @@ class NaderVpnService : VpnService() {
                             "payload",
                             JSONObject()
                                 .put(
-                                    "configJSON",
+                                    "xrayJson",
                                     xrayJson.toString()
                                 )
                         )
