@@ -8,6 +8,13 @@ import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import libXray.LibXray
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
 class NaderVpnService : VpnService() {
@@ -22,13 +29,17 @@ class NaderVpnService : VpnService() {
         const val EXTRA_CONFIG =
             "wireguard_config"
 
-        private const val CHANNEL_ID = "nader_vpn_test"
+        private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
     }
 
-    private var vpnInterface: ParcelFileDescriptor? = null
+    private val scope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val running = AtomicBoolean(false)
+
+    private var vpnInterface: ParcelFileDescriptor? = null
+    private var dialerController: XrayDialerController? = null
 
     override fun onStartCommand(
         intent: Intent?,
@@ -38,15 +49,25 @@ class NaderVpnService : VpnService() {
 
         when (intent?.action) {
 
-            ACTION_CONNECT -> startTestVpn()
+            ACTION_CONNECT -> {
+                val config = intent.getStringExtra(EXTRA_CONFIG)
 
-            ACTION_DISCONNECT -> stopTestVpn()
+                if (config.isNullOrBlank()) {
+                    stopSelf(startId)
+                } else {
+                    connect(config)
+                }
+            }
+
+            ACTION_DISCONNECT -> {
+                disconnect()
+            }
         }
 
         return START_NOT_STICKY
     }
 
-    private fun startTestVpn() {
+    private fun connect(configText: String) {
 
         if (!running.compareAndSet(false, true)) {
             return
@@ -56,37 +77,137 @@ class NaderVpnService : VpnService() {
 
         startForeground(
             NOTIFICATION_ID,
-            createNotification("در حال راه‌اندازی VPN...")
+            notification("در حال اتصال...")
         )
 
-        try {
+        scope.launch {
 
-            vpnInterface = Builder()
-                .setSession("Nader VPN TEST")
-                .addAddress("10.8.0.2", 32)
-                .addRoute("0.0.0.0", 0)
-                .addRoute("::", 0)
-                .addDnsServer("1.1.1.1")
-                .establish()
+            try {
 
-            check(vpnInterface != null) {
-                "VpnService.Builder.establish() failed"
+                /*
+                 * 1. ساخت TUN
+                 */
+                vpnInterface = Builder()
+                    .setSession("Nader VPN")
+                    .addAddress("10.8.0.2", 32)
+                    .addRoute("0.0.0.0", 0)
+                    .addRoute("::", 0)
+                    .addDnsServer("1.1.1.1")
+                    .establish()
+
+                check(vpnInterface != null) {
+                    "Unable to establish VPN interface"
+                }
+
+                /*
+                 * 2. Controller برای Protect کردن
+                 * socketهای Xray
+                 */
+                dialerController =
+                    XrayDialerController(this@NaderVpnService)
+
+                LibXray.registerDialerController(
+                    dialerController
+                )
+
+                /*
+                 * 3. قرار دادن FD مربوط به TUN
+                 * داخل env کانفیگ Xray
+                 */
+                val xrayJson =
+                    JSONObject(configText)
+
+                val env =
+                    if (xrayJson.has("env")) {
+                        xrayJson.optJSONObject("env")
+                            ?: JSONObject()
+                    } else {
+                        JSONObject()
+                    }
+
+                env.put(
+                    "xray.tun.fd",
+                    vpnInterface!!.fd
+                )
+
+                xrayJson.put("env", env)
+
+                /*
+                 * 4. اجرای Xray
+                 */
+                val request =
+                    JSONObject()
+                        .put("apiVersion", 1)
+                        .put("method", "runXray")
+                        .put(
+                            "payload",
+                            JSONObject()
+                                .put(
+                                    "configJSON",
+                                    xrayJson.toString()
+                                )
+                        )
+
+                val responseText =
+                    LibXray.invoke(request.toString())
+
+                check(responseText.isNotBlank()) {
+                    "Empty response from libXray"
+                }
+
+                val response =
+                    JSONObject(responseText)
+
+                check(
+                    response.optBoolean(
+                        "success",
+                        false
+                    )
+                ) {
+                    response.optString(
+                        "error",
+                        "Xray start failed"
+                    )
+                }
+
+                updateNotification(
+                    "نادر متصل است"
+                )
+
+            } catch (e: Exception) {
+
+                running.set(false)
+
+                updateNotification(
+                    "اتصال ناموفق: ${
+                        e.message ?: "خطای ناشناخته"
+                    }"
+                )
+
+                stopXrayInternal()
+
+                closeVpn()
+
+                stopForeground(
+                    STOP_FOREGROUND_REMOVE
+                )
+
+                stopSelf()
             }
+        }
+    }
 
-            updateNotification(
-                "VPN فعال است"
-            )
+    private fun disconnect() {
 
-        } catch (e: Exception) {
+        if (!running.compareAndSet(true, false)) {
+            return
+        }
 
-            running.set(false)
+        scope.launch {
 
-            vpnInterface?.close()
-            vpnInterface = null
+            stopXrayInternal()
 
-            updateNotification(
-                "خطای VPN: ${e.message ?: "unknown"}"
-            )
+            closeVpn()
 
             stopForeground(
                 STOP_FOREGROUND_REMOVE
@@ -96,40 +217,53 @@ class NaderVpnService : VpnService() {
         }
     }
 
-    private fun stopTestVpn() {
+    private fun stopXrayInternal() {
 
-        if (!running.compareAndSet(true, false)) {
-            return
+        runCatching {
+
+            val request =
+                JSONObject()
+                    .put("apiVersion", 1)
+                    .put("method", "stopXray")
+
+            LibXray.invoke(
+                request.toString()
+            )
         }
 
-        try {
+        runCatching {
+            LibXray.resetDNS()
+        }
+    }
+
+    private fun closeVpn() {
+
+        runCatching {
             vpnInterface?.close()
-        } catch (_: Exception) {
         }
 
         vpnInterface = null
-
-        stopForeground(
-            STOP_FOREGROUND_REMOVE
-        )
-
-        stopSelf()
+        dialerController = null
     }
 
     override fun onDestroy() {
 
-        try {
+        runCatching {
             vpnInterface?.close()
-        } catch (_: Exception) {
         }
 
         vpnInterface = null
+        dialerController = null
         running.set(false)
+
+        scope.cancel()
 
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent): IBinder? {
+    override fun onBind(
+        intent: Intent
+    ): IBinder? {
         return super.onBind(intent)
     }
 
@@ -137,11 +271,12 @@ class NaderVpnService : VpnService() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Nader VPN",
-                NotificationManager.IMPORTANCE_LOW
-            )
+            val channel =
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "Nader VPN",
+                    NotificationManager.IMPORTANCE_LOW
+                )
 
             getSystemService(
                 NotificationManager::class.java
@@ -149,7 +284,7 @@ class NaderVpnService : VpnService() {
         }
     }
 
-    private fun createNotification(
+    private fun notification(
         text: String
     ): Notification {
 
@@ -168,7 +303,7 @@ class NaderVpnService : VpnService() {
             }
 
         return builder
-            .setContentTitle("Nader VPN")
+            .setContentTitle("نادر VPN")
             .setContentText(text)
             .setOngoing(true)
             .setSmallIcon(
@@ -185,7 +320,7 @@ class NaderVpnService : VpnService() {
             NotificationManager::class.java
         )?.notify(
             NOTIFICATION_ID,
-            createNotification(text)
+            notification(text)
         )
     }
 }
