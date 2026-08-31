@@ -1,0 +1,277 @@
+===== ALL LIBXRAY CLASSES =====
+inspect/classes/libXray/AgeDecryptConfig.class
+inspect/classes/libXray/ConvertShareLinksToXrayJsonRequest.class
+inspect/classes/libXray/ConvertXrayJsonToShareLinksRequest.class
+inspect/classes/libXray/ConvertXrayJsonToShareLinksResponse.class
+inspect/classes/libXray/CountGeoDataRequest.class
+inspect/classes/libXray/DialerController.class
+inspect/classes/libXray/GenerateAgeKeyPairRequest.class
+inspect/classes/libXray/GenerateAgeKeyPairResponse.class
+inspect/classes/libXray/GetFreePortsRequest.class
+inspect/classes/libXray/GetFreePortsResponse.class
+inspect/classes/libXray/GetXrayStateResponse.class
+inspect/classes/libXray/LibXray$proxyDialerController.class
+inspect/classes/libXray/LibXray$proxyProcessFinder.class
+inspect/classes/libXray/LibXray.class
+inspect/classes/libXray/LibXrayInvokeRequest.class
+inspect/classes/libXray/PingBatchItemRequest.class
+inspect/classes/libXray/PingBatchItemResponse.class
+inspect/classes/libXray/PingBatchRequest.class
+inspect/classes/libXray/PingBatchResponse.class
+inspect/classes/libXray/ProcessFinder.class
+inspect/classes/libXray/RunXrayRequest.class
+inspect/classes/libXray/TestXrayRequest.class
+inspect/classes/libXray/XrayVersionResponse.class
+
+===== PUBLIC API =====
+
+===== libXray.AgeDecryptConfig =====
+Compiled from "AgeDecryptConfig.java"
+public final class libXray.AgeDecryptConfig implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.AgeDecryptConfig();
+  public final native java.lang.String getSecretKey();
+  public final native void setSecretKey(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.ConvertShareLinksToXrayJsonRequest =====
+Compiled from "ConvertShareLinksToXrayJsonRequest.java"
+public final class libXray.ConvertShareLinksToXrayJsonRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.ConvertShareLinksToXrayJsonRequest();
+  public final native java.lang.String getText();
+  public final native void setText(java.lang.String);
+  public final native libXray.AgeDecryptConfig getAge();
+  public final native void setAge(libXray.AgeDecryptConfig);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.ConvertXrayJsonToShareLinksRequest =====
+Compiled from "ConvertXrayJsonToShareLinksRequest.java"
+public final class libXray.ConvertXrayJsonToShareLinksRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.ConvertXrayJsonToShareLinksRequest();
+  public final native java.lang.String getXrayJson();
+  public final native void setXrayJson(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.ConvertXrayJsonToShareLinksResponse =====
+Compiled from "ConvertXrayJsonToShareLinksResponse.java"
+public final class libXray.ConvertXrayJsonToShareLinksResponse implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.ConvertXrayJsonToShareLinksResponse();
+  public final native java.lang.String getLinks();
+  public final native void setLinks(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.CountGeoDataRequest =====
+Compiled from "CountGeoDataRequest.java"
+public final class libXray.CountGeoDataRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.CountGeoDataRequest();
+  public final native java.lang.String getName();
+  public final native void setName(java.lang.String);
+  public final native java.lang.String getGeoType();
+  public final native void setGeoType(java.lang.String);
+  public final native java.lang.String getDatDir();
+  public final native void setDatDir(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.DialerController =====
+Compiled from "DialerController.java"
+public interface libXray.DialerController {
+  public abstract boolean protectFd(long);
+}
+
+===== libXray.GenerateAgeKeyPairRequest =====
+Compiled from "GenerateAgeKeyPairRequest.java"
+public final class libXray.GenerateAgeKeyPairRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.GenerateAgeKeyPairRequest();
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.GenerateAgeKeyPairResponse =====
+Compiled from "GenerateAgeKeyPairResponse.java"
+public final class libXray.GenerateAgeKeyPairResponse implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.GenerateAgeKeyPairResponse();
+  public final native java.lang.String getSecretKey();
+  public final native void setSecretKey(java.lang.String);
+  public final native java.lang.String getPublicKey();
+  public final native void setPublicKey(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.GetFreePortsRequest =====
+Compiled from "GetFreePortsRequest.java"
+public final class libXray.GetFreePortsRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.GetFreePortsRequest();
+  public final native long getCount();
+  public final native void setCount(long);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.GetFreePortsResponse =====
+Compiled from "GetFreePortsResponse.java"
+public final class libXray.GetFreePortsResponse implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.GetFreePortsResponse();
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.GetXrayStateResponse =====
+Compiled from "GetXrayStateResponse.java"
+public final class libXray.GetXrayStateResponse implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.GetXrayStateResponse();
+  public final native boolean getRunning();
+  public final native void setRunning(boolean);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.LibXray =====
+Compiled from "LibXray.java"
+public abstract class libXray.LibXray {
+  public static final long LibXrayAPIVersion;
+  public static void touch();
+  public static native java.lang.String invoke(java.lang.String);
+  public static native void registerDialerController(libXray.DialerController);
+  public static native void registerListenerController(libXray.DialerController);
+  public static native void registerProcessFinder(libXray.ProcessFinder, long);
+  public static native void resetDNS();
+  public static native void setDNS(libXray.DialerController, java.lang.String) throws java.lang.Exception;
+}
+
+===== libXray.LibXrayInvokeRequest =====
+Compiled from "LibXrayInvokeRequest.java"
+public final class libXray.LibXrayInvokeRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.LibXrayInvokeRequest();
+  public final native long getAPIVersion();
+  public final native void setAPIVersion(long);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.PingBatchItemRequest =====
+Compiled from "PingBatchItemRequest.java"
+public final class libXray.PingBatchItemRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.PingBatchItemRequest();
+  public final native java.lang.String getXrayJson();
+  public final native void setXrayJson(java.lang.String);
+  public final native java.lang.String getOutboundTag();
+  public final native void setOutboundTag(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.PingBatchItemResponse =====
+Compiled from "PingBatchItemResponse.java"
+public final class libXray.PingBatchItemResponse implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.PingBatchItemResponse();
+  public final native boolean getSuccess();
+  public final native void setSuccess(boolean);
+  public final native long getDelay();
+  public final native void setDelay(long);
+  public final native java.lang.String getError();
+  public final native void setError(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.PingBatchRequest =====
+Compiled from "PingBatchRequest.java"
+public final class libXray.PingBatchRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.PingBatchRequest();
+  public final native long getTimeout();
+  public final native void setTimeout(long);
+  public final native java.lang.String getURL();
+  public final native void setURL(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.PingBatchResponse =====
+Compiled from "PingBatchResponse.java"
+public final class libXray.PingBatchResponse implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.PingBatchResponse();
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.ProcessFinder =====
+Compiled from "ProcessFinder.java"
+public interface libXray.ProcessFinder {
+  public abstract long findProcessByConnection(java.lang.String, java.lang.String, long, java.lang.String, long);
+}
+
+===== libXray.RunXrayRequest =====
+Compiled from "RunXrayRequest.java"
+public final class libXray.RunXrayRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.RunXrayRequest();
+  public final native java.lang.String getXrayJson();
+  public final native void setXrayJson(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.TestXrayRequest =====
+Compiled from "TestXrayRequest.java"
+public final class libXray.TestXrayRequest implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.TestXrayRequest();
+  public final native java.lang.String getXrayJson();
+  public final native void setXrayJson(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
+
+===== libXray.XrayVersionResponse =====
+Compiled from "XrayVersionResponse.java"
+public final class libXray.XrayVersionResponse implements go.Seq$Proxy {
+  public final int incRefnum();
+  public libXray.XrayVersionResponse();
+  public final native java.lang.String getVersion();
+  public final native void setVersion(java.lang.String);
+  public boolean equals(java.lang.Object);
+  public int hashCode();
+  public java.lang.String toString();
+}
