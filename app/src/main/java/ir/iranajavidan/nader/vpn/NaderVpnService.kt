@@ -6,14 +6,12 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
-import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import libXray.LibXray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -31,6 +29,7 @@ class XrayTunnelEngine(
 
     override suspend fun start(): Result<Unit> = runCatching {
 
+        // ایجاد رابط TUN اندروید
         val builder = vpnService.Builder()
             .setSession("Nader VPN")
             .addAddress("10.0.0.2", 32)
@@ -44,43 +43,113 @@ class XrayTunnelEngine(
             "VPN interface establishment failed"
         }
 
-        val xrayJson = JSONObject(configText)
+        val fd = vpnInterface!!.fd
 
-        val request = JSONObject()
+        // Xray config
+        val xrayConfig = JSONObject(configText)
+
+        // libXray/Xray برای TUN از env ریشه config استفاده می‌کند.
+        val env = if (
+            xrayConfig.has("env") &&
+            !xrayConfig.isNull("env")
+        ) {
+            xrayConfig.getJSONObject("env")
+        } else {
+            JSONObject().also {
+                xrayConfig.put("env", it)
+            }
+        }
+
+        env.put("xray.tun.fd", fd)
+
+        val finalConfig = xrayConfig.toString()
+
+        // ابتدا config را اعتبارسنجی می‌کنیم.
+        val testRequest = JSONObject()
+            .put("apiVersion", 1)
+            .put("method", "testXray")
+            .put(
+                "payload",
+                JSONObject()
+                    .put("xrayJson", finalConfig)
+            )
+
+        val testResponseText =
+            libXray.LibXray.invoke(testRequest.toString())
+
+        val testResponse =
+            JSONObject(testResponseText)
+
+        check(testResponse.optBoolean("success", false)) {
+            testResponse.optString(
+                "error",
+                "Xray configuration is invalid"
+            )
+        }
+
+        // شروع Xray
+        val runRequest = JSONObject()
             .put("apiVersion", 1)
             .put("method", "runXray")
             .put(
                 "payload",
                 JSONObject()
-                    .put("configJSON", xrayJson.toString())
+                    .put("xrayJson", finalConfig)
             )
 
-        val responseText = LibXray.invoke(request.toString())
+        val runResponseText =
+            libXray.LibXray.invoke(runRequest.toString())
 
-        check(responseText.isNotBlank()) {
-            "Empty response from libXray"
+        val runResponse =
+            JSONObject(runResponseText)
+
+        check(runResponse.optBoolean("success", false)) {
+            runResponse.optString(
+                "error",
+                "Xray start failed"
+            )
         }
 
-        val response = JSONObject(responseText)
+        // بررسی اینکه Xray واقعاً Running شده است.
+        val stateRequest = JSONObject()
+            .put("apiVersion", 1)
+            .put("method", "getXrayState")
 
-        if (!response.optBoolean("success", false)) {
-            throw IllegalStateException(
-                response.optString(
-                    "error",
-                    "Xray start failed"
-                )
+        val stateResponseText =
+            libXray.LibXray.invoke(stateRequest.toString())
+
+        val stateResponse =
+            JSONObject(stateResponseText)
+
+        check(stateResponse.optBoolean("success", false)) {
+            stateResponse.optString(
+                "error",
+                "Unable to get Xray state"
             )
+        }
+
+        val running =
+            stateResponse
+                .optJSONObject("data")
+                ?.optBoolean("running", false)
+                ?: false
+
+        check(running) {
+            "Xray did not enter running state"
         }
     }
 
     override suspend fun stop() {
 
         runCatching {
+
             val request = JSONObject()
                 .put("apiVersion", 1)
                 .put("method", "stopXray")
 
-            LibXray.invoke(request.toString())
+            libXray.LibXray.invoke(
+                request.toString()
+            )
         }
 
         runCatching {
@@ -135,13 +204,17 @@ class NaderVpnService : VpnService() {
                     intent.getStringExtra(EXTRA_CONFIG)
 
                 if (config.isNullOrBlank()) {
+
                     stopSelf(startId)
+
                 } else {
+
                     connect(config)
                 }
             }
 
             ACTION_DISCONNECT -> {
+
                 disconnect()
             }
         }
@@ -149,7 +222,9 @@ class NaderVpnService : VpnService() {
         return START_NOT_STICKY
     }
 
-    private fun connect(configText: String) {
+    private fun connect(
+        configText: String
+    ) {
 
         if (!running.compareAndSet(false, true)) {
             return
@@ -170,32 +245,32 @@ class NaderVpnService : VpnService() {
                     configText = configText
                 )
 
-            val result = candidate.start()
+            val result =
+                candidate.start()
 
             if (result.isSuccess) {
 
                 engine = candidate
 
                 updateNotification(
-                    "نادر متصل است"
+                    "نادر VPN متصل است"
                 )
 
             } else {
 
-                running.set(false)
-
-                engine = null
-
-                val message =
+                val error =
                     result.exceptionOrNull()
                         ?.message
                         ?: "خطای ناشناخته"
 
-                updateNotification(
-                    "اتصال ناموفق: $message"
-                )
+                running.set(false)
+                engine = null
 
                 candidate.stop()
+
+                updateNotification(
+                    "اتصال ناموفق: $error"
+                )
 
                 stopForeground(
                     STOP_FOREGROUND_REMOVE
@@ -214,7 +289,9 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
 
-            engine?.stop()
+            runCatching {
+                engine?.stop()
+            }
 
             engine = null
 
@@ -228,33 +305,40 @@ class NaderVpnService : VpnService() {
 
     override fun onDestroy() {
 
-        scope.launch {
-            engine?.stop()
-            engine = null
+        runCatching {
+            engine?.let { current ->
+                scope.launch {
+                    current.stop()
+                }
+            }
         }
+
+        engine = null
 
         scope.cancel()
 
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent): IBinder? {
-        return super.onBind(intent)
-    }
-
     private fun createNotificationChannel() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Nader VPN",
-                NotificationManager.IMPORTANCE_LOW
-            )
+            val channel =
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "Nader VPN",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+
+            channel.description =
+                "وضعیت اتصال نادر VPN"
 
             getSystemService(
                 NotificationManager::class.java
-            )?.createNotificationChannel(channel)
+            )?.createNotificationChannel(
+                channel
+            )
         }
     }
 
