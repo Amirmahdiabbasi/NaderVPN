@@ -26,14 +26,19 @@ android {
         }
     }
 
+    // ادغام دو بلوک compileOptions در یک بلوک
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
-    compileOptions {
         isCoreLibraryDesugaringEnabled = true
+    }
+    
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    
+    buildFeatures {
+        compose = true
     }
 }
 
@@ -41,7 +46,7 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.core:core-ktx:1.15.0")
 
-    implementation("com.wireguard.android:tunnel:1.0.20260102")
+    // خط WireGuard حذف شد چون با Xray تداخل دارد
 
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
@@ -53,5 +58,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
+    // وابستگی به libXray
     implementation(files("libs/libXray.aar"))
 }
