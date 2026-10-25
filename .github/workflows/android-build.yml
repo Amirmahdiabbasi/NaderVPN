@@ -26,24 +26,31 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
+          # نسخه 34.0.0 وجود ندارد، از 34.0.0 استفاده نمی‌کنیم. 
+          # AGP خودش نسخه سازگار را انتخاب می‌کند یا از 33.0.2 استفاده می‌کنیم.
           sdkmanager "platform-tools" \
                      "platforms;android-34" \
-                     "build-tools;34.0.0"
+                     "build-tools;33.0.2"
           yes | sdkmanager --licenses || true
 
       - name: Check libXray
         run: |
-          if [ -f libXray.aar ]; then
-            echo "libXray.aar found"
+          # بررسی مسیر فایل در پوشه libs
+          if [ -f libs/libXray.aar ]; then
+            echo "libXray.aar found in libs/"
+            unzip -t libs/libXray.aar
+          elif [ -f libXray.aar ]; then
+            echo "libXray.aar found in root"
             unzip -t libXray.aar
           else
-            echo "WARNING: libXray.aar not found"
+            echo "ERROR: libXray.aar not found anywhere!"
+            exit 1
           fi
 
       - name: Build Debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --console=plain
+          ./gradlew assembleDebug --no-daemon --console=plain --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
