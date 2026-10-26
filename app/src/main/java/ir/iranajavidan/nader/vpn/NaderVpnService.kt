@@ -27,6 +27,7 @@ class NaderVpnService : VpnService() {
         const val EXTRA_CONFIG = "vpn_config"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
+        private const val API_VERSION = 3
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -79,11 +80,18 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** حمله جستجوی فراگیر برای پیدا کردن نسخه صحیح ***
-                if (!tryConnectWithBruteForce(xrayJson)) {
-                    throw Exception("هیچ نسخه‌ای از API کار نکرد. فایل libXray.aar شما با کدهای استاندارد سازگار نیست.")
-                }
+                val request = JSONObject()
+                    .put("apiVersion", API_VERSION)
+                    .put("method", "runXray")
+                    .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
 
+                val responseText = LibXray.invoke(request.toString())
+                check(responseText.isNotBlank()) { "Empty response from libXray" }
+                val response = JSONObject(responseText)
+                
+                if (!response.optBoolean("success", false)) {
+                    throw Exception("Xray Error: ${response.optString("error", "Unknown")}")
+                }
                 updateNotification("نادر متصل است")
 
             } catch (e: Exception) {
@@ -98,55 +106,10 @@ class NaderVpnService : VpnService() {
         }
     }
 
-    private fun tryConnectWithBruteForce(xrayJson: JSONObject): Boolean {
-        val payloads = listOf(
-            JSONObject().put("xrayJson", xrayJson),                 // به صورت آبجکت
-            JSONObject().put("xrayJson", xrayJson.toString()),      // به صورت رشته در آبجکت
-            xrayJson.toString()                                     // به صورت رشته خام
-        )
-        
-        val versionsInt = (0..5).toList()                           // 0, 1, 2, 3, 4, 5
-        val versionsStr = (0..5).map { it.toString() }              // "0", "1", "2", ...
-
-        for (v in versionsInt) {
-            for (p in payloads) {
-                if (tryInvoke(v, "runXray", p)) return true
-            }
-        }
-        
-        for (v in versionsStr) {
-            for (p in payloads) {
-                if (tryInvoke(v, "runXray", p)) return true
-            }
-        }
-        return false
-    }
-
-    private fun tryInvoke(apiVersion: Any, method: String, payload: Any): Boolean {
-        return try {
-            val req = JSONObject()
-                .put("apiVersion", apiVersion)
-                .put("method", method)
-                .put("payload", payload)
-            
-            val res = LibXray.invoke(req.toString())
-            Log.d("NaderVPN", "Trying API: $apiVersion | PayloadType: ${payload.javaClass.simpleName} | Result: $res")
-            
-            if (res.isNotBlank()) {
-                val obj = JSONObject(res)
-                obj.optBoolean("success", false)
-            } else {
-                false
-            }
-        } catch (e: Exception) {
-            false
-        }
-    }
-
     private fun disconnect() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
-            runCatching { LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) }
+            runCatching { LibXray.invoke(JSONObject().put("apiVersion", API_VERSION).put("method", "stopXray").toString()) }
             runCatching { LibXray.resetDNS() }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
