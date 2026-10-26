@@ -27,7 +27,9 @@ class NaderVpnService : VpnService() {
         const val EXTRA_CONFIG = "vpn_config"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
-        private const val API_VERSION = 1
+        
+        // *** تغییر اساسی: این عدد باید 1 باشد ***
+        private const val API_VERSION = 1 
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -68,7 +70,7 @@ class NaderVpnService : VpnService() {
                 LibXray.registerDialerController(dialerController)
 
                 val xrayJson = try { JSONObject(configText) } catch (e: Exception) { throw Exception("فرمت JSON معتبر نیست") }
-
+                
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
@@ -81,13 +83,14 @@ class NaderVpnService : VpnService() {
                 xrayJson.put("env", env)
 
                 val request = JSONObject()
-                    .put("apiVersion", API_VERSION)
+                    .put("apiVersion", API_VERSION) // استفاده از API_VERSION که الان 1 است
                     .put("method", "runXray")
                     .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
 
                 val responseText = LibXray.invoke(request.toString())
                 check(responseText.isNotBlank()) { "Empty response from libXray" }
                 val response = JSONObject(responseText)
+                
                 if (!response.optBoolean("success", false)) {
                     throw Exception("Xray Error: ${response.optString("error", "Unknown")}")
                 }
