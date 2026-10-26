@@ -27,13 +27,12 @@ class NaderVpnService : VpnService() {
         const val EXTRA_CONFIG = "vpn_config"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
-        private const val API_VERSION = 3
+        private const val API_VERSION = 1 // نسخه استاندارد رسمی
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
-    private var dialerController: XrayDialerController? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -64,11 +63,10 @@ class NaderVpnService : VpnService() {
                     .establish()
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
-                dialerController = XrayDialerController(this@NaderVpnService)
-                LibXray.registerDialerController(dialerController)
 
                 val xrayJson = try { JSONObject(configText) } catch (e: Exception) { throw Exception("فرمت JSON معتبر نیست") }
                 
+                // تزریق TUN FD به کانفیگ
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
@@ -80,13 +78,17 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
+                // آماده‌سازی payload طبق مستندات رسمی libXray
+                val payload = JSONObject()
+                    .put("xrayJson", xrayJson.toString())
+                    .put("datDir", filesDir.absolutePath) // مسیر دایرکتوری داده‌ها
+
                 val request = JSONObject()
                     .put("apiVersion", API_VERSION)
                     .put("method", "runXray")
-                    .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
+                    .put("payload", payload)
 
                 val responseText = LibXray.invoke(request.toString())
-                check(responseText.isNotBlank()) { "Empty response from libXray" }
                 val response = JSONObject(responseText)
                 
                 if (!response.optBoolean("success", false)) {
@@ -120,13 +122,11 @@ class NaderVpnService : VpnService() {
     private fun closeVpn() {
         runCatching { vpnInterface?.close() }
         vpnInterface = null
-        dialerController = null
     }
 
     override fun onDestroy() {
         runCatching { vpnInterface?.close() }
         vpnInterface = null
-        dialerController = null
         running.set(false)
         scope.cancel()
         super.onDestroy()
