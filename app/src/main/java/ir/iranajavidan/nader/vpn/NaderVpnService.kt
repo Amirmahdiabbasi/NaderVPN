@@ -27,7 +27,7 @@ class NaderVpnService : VpnService() {
         const val EXTRA_CONFIG = "vpn_config"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
-        private const val API_VERSION = 1 // نسخه استاندارد رسمی
+        private const val API_VERSION = 1 // نسخه رسمی libXray
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -66,7 +66,7 @@ class NaderVpnService : VpnService() {
 
                 val xrayJson = try { JSONObject(configText) } catch (e: Exception) { throw Exception("فرمت JSON معتبر نیست") }
                 
-                // تزریق TUN FD به کانفیگ
+                // تزریق TUN FD
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
@@ -78,10 +78,10 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // آماده‌سازی payload طبق مستندات رسمی libXray
+                // *** ساختن payload استاندارد با datDir (بسیار مهم) ***
                 val payload = JSONObject()
                     .put("xrayJson", xrayJson.toString())
-                    .put("datDir", filesDir.absolutePath) // مسیر دایرکتوری داده‌ها
+                    .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
                     .put("apiVersion", API_VERSION)
@@ -112,7 +112,6 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { LibXray.invoke(JSONObject().put("apiVersion", API_VERSION).put("method", "stopXray").toString()) }
-            runCatching { LibXray.resetDNS() }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf() 
