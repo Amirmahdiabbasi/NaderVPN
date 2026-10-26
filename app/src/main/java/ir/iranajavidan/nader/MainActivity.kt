@@ -1,7 +1,6 @@
 package ir.iranajavidan.nader
 
 import android.app.Activity
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -12,12 +11,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -32,14 +31,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.iranajavidan.nader.vpn.NaderVpnService
+import kotlinx.coroutines.launch
 
 class ConfigStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("vpn_config_prefs", Context.MODE_PRIVATE)
@@ -114,9 +112,6 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenChannel = {
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
-                            },
-                            onShowMessage = { msg ->
-                                scope.launch { snackbarHostState.showSnackbar(msg) }
                             }
                         )
                     }
@@ -150,7 +145,6 @@ class MainActivity : ComponentActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
         
-        // در نسخه واقعی، این وضعیت باید از سرویس خوانده شود
         isConnected.value = true
         isConnecting.value = false
         statusText.value = "متصل"
@@ -193,15 +187,13 @@ fun MainScreen(
     onToggleConnection: () -> Unit,
     onPickConfig: () -> Unit,
     onPasteConfig: () -> Unit,
-    onOpenChannel: () -> Unit,
-    onShowMessage: (String) -> Unit
+    onOpenChannel: () -> Unit
 ) {
     val bgColorStart = Color(0xFF14141A)
     val bgColorEnd = Color(0xFF0A0A0E)
     val cardBg = Color(0xFF1E1E26)
-    val accentTeal = Color(0xFF00E5FF) // رنگ فیروزه‌ای درخشان
+    val accentTeal = Color(0xFF00E5FF)
 
-    // انیمیشن برای دکمه دایره‌ای
     val infiniteTransition = rememberInfiniteTransition()
     val scale by infiniteTransition.animateFloat(
         initialValue = 1f,
@@ -241,14 +233,12 @@ fun MainScreen(
 
             Spacer(modifier = Modifier.height(50.dp))
 
-            // دکمه اتصال مرکزی
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(220.dp)
                     .scale(scale)
             ) {
-                // هاله درخشان پشت دکمه
                 if (isConnecting || isConnected) {
                     Box(
                         modifier = Modifier
@@ -262,7 +252,6 @@ fun MainScreen(
                     )
                 }
                 
-                // بدنه دکمه
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -297,7 +286,6 @@ fun MainScreen(
 
             Spacer(modifier = Modifier.height(40.dp))
 
-            // دکمه اتصال/قطع
             Button(
                 onClick = onToggleConnection,
                 modifier = Modifier
@@ -318,7 +306,6 @@ fun MainScreen(
 
             Spacer(modifier = Modifier.height(25.dp))
 
-            // کارت‌های آمار (سرعت، آپلود، دانلود)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -330,7 +317,6 @@ fun MainScreen(
 
             Spacer(modifier = Modifier.height(25.dp))
 
-            // کادر نمایش کانفیگ فعلی
             Card(
                 colors = CardDefaults.cardColors(containerColor = cardBg),
                 shape = RoundedCornerShape(16.dp),
@@ -354,7 +340,6 @@ fun MainScreen(
 
             Spacer(modifier = Modifier.height(15.dp))
 
-            // دکمه‌های ورود کانفیگ
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -366,7 +351,7 @@ fun MainScreen(
                         .height(50.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)
+                    border = BorderStroke(1.dp, Color.DarkGray)
                 ) {
                     Text("از کلیپ‌بورد", fontSize = 13.sp)
                 }
@@ -378,7 +363,7 @@ fun MainScreen(
                         .height(50.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)
+                    border = BorderStroke(1.dp, Color.DarkGray)
                 ) {
                     Text("از فایل", fontSize = 13.sp)
                 }
