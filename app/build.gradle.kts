@@ -26,7 +26,6 @@ android {
         }
     }
 
-    // تنظیمات Java و Desugaring (ادغام شده و استاندارد)
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -41,7 +40,15 @@ android {
         compose = true
     }
 
-    // حذف فایل‌های اضافی برای کاهش حجم (استاندارد و بی‌خطر)
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -55,8 +62,7 @@ android {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.core:core-ktx:1.15.0")
-
-    // Compose
+    
     implementation(platform("androidx.compose:compose-bom:2025.01.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -66,6 +72,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // libXray (حتماً مطمئن شوید فایل در مسیر libs/libXray.aar قرار دارد)
     implementation(files("libs/libXray.aar"))
 }
