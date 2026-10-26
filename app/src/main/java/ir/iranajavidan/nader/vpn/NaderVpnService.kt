@@ -79,34 +79,9 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** تست هوشمند نسخه‌های API ***
-                var isConnected = false
-                var lastError = "ناشناخته"
-                val versions = listOf(1, 2, 3, 4) // تست نسخه ۱ تا ۴
-
-                for (v in versions) {
-                    try {
-                        val req = JSONObject().put("apiVersion", v)
-                            .put("method", "runXray")
-                            .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
-                        
-                        val res = LibXray.invoke(req.toString())
-                        if (res.isNotBlank()) {
-                            val obj = JSONObject(res)
-                            if (obj.optBoolean("success", false)) {
-                                isConnected = true
-                                break // اگر وصل شد، از حلقه خارج شو
-                            } else {
-                                lastError = obj.optString("error", "خطای نامشخص در نسخه $v")
-                            }
-                        }
-                    } catch (e: Exception) {
-                        lastError = "خطا در نسخه $v: ${e.message}"
-                    }
-                }
-
-                if (!isConnected) {
-                    throw Exception("هیچ نسخه‌ای کار نکرد. آخرین خطا: $lastError")
+                // *** حمله جستجوی فراگیر برای پیدا کردن نسخه صحیح ***
+                if (!tryConnectWithBruteForce(xrayJson)) {
+                    throw Exception("هیچ نسخه‌ای از API کار نکرد. فایل libXray.aar شما با کدهای استاندارد سازگار نیست.")
                 }
 
                 updateNotification("نادر متصل است")
@@ -116,15 +91,55 @@ class NaderVpnService : VpnService() {
                 running.set(false)
                 scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
                 updateNotification("اتصال ناموفق: ${e.message}")
-                
-                // تلاش برای توقف در صورت خطا
-                runCatching { LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) }
-                runCatching { LibXray.resetDNS() }
-                
                 closeVpn()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
+        }
+    }
+
+    private fun tryConnectWithBruteForce(xrayJson: JSONObject): Boolean {
+        val payloads = listOf(
+            JSONObject().put("xrayJson", xrayJson),                 // به صورت آبجکت
+            JSONObject().put("xrayJson", xrayJson.toString()),      // به صورت رشته در آبجکت
+            xrayJson.toString()                                     // به صورت رشته خام
+        )
+        
+        val versionsInt = (0..5).toList()                           // 0, 1, 2, 3, 4, 5
+        val versionsStr = (0..5).map { it.toString() }              // "0", "1", "2", ...
+
+        for (v in versionsInt) {
+            for (p in payloads) {
+                if (tryInvoke(v, "runXray", p)) return true
+            }
+        }
+        
+        for (v in versionsStr) {
+            for (p in payloads) {
+                if (tryInvoke(v, "runXray", p)) return true
+            }
+        }
+        return false
+    }
+
+    private fun tryInvoke(apiVersion: Any, method: String, payload: Any): Boolean {
+        return try {
+            val req = JSONObject()
+                .put("apiVersion", apiVersion)
+                .put("method", method)
+                .put("payload", payload)
+            
+            val res = LibXray.invoke(req.toString())
+            Log.d("NaderVPN", "Trying API: $apiVersion | PayloadType: ${payload.javaClass.simpleName} | Result: $res")
+            
+            if (res.isNotBlank()) {
+                val obj = JSONObject(res)
+                obj.optBoolean("success", false)
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            false
         }
     }
 
