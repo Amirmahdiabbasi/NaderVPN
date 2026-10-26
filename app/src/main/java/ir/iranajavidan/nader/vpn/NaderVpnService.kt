@@ -27,6 +27,7 @@ class NaderVpnService : VpnService() {
         const val EXTRA_CONFIG = "vpn_config"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
+        private const val API_VERSION = 3 // نسخه صحیح API
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -79,8 +80,9 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
+                // *** تغییر اصلی: استفاده از API_VERSION 3 ***
                 val request = JSONObject()
-                    .put("apiVersion", 1)
+                    .put("apiVersion", API_VERSION)
                     .put("method", "runXray")
                     .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
 
@@ -111,7 +113,10 @@ class NaderVpnService : VpnService() {
     }
 
     private fun stopXrayInternal() {
-        runCatching { LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) }
+        runCatching {
+            // *** تغییر اصلی: استفاده از API_VERSION 3 برای توقف ***
+            LibXray.invoke(JSONObject().put("apiVersion", API_VERSION).put("method", "stopXray").toString())
+        }
         runCatching { LibXray.resetDNS() }
     }
 
