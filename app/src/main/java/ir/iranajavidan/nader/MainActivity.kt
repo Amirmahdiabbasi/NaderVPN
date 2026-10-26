@@ -10,7 +10,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -21,12 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -175,7 +171,7 @@ fun MainScreen(
 
             Spacer(modifier = Modifier.height(40.dp))
 
-            // دکمه دایره‌ای مرکزی
+            // دکمه دایره‌ای مرکزی (بدون آیکون)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -185,11 +181,10 @@ fun MainScreen(
                     .background(if (isConnected) accentTeal.copy(alpha = 0.1f) else Color.Transparent)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Lock,
-                        contentDescription = "Lock",
-                        tint = if (isConnected) accentTeal else Color.Gray,
-                        modifier = Modifier.size(48.dp)
+                    Text(
+                        text = "🔒",
+                        fontSize = 48.sp,
+                        color = if (isConnected) accentTeal else Color.Gray
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
