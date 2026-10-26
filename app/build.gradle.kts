@@ -26,7 +26,6 @@ android {
         }
     }
 
-    // ادغام دو بلوک compileOptions در یک بلوک
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -40,13 +39,21 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // حذف فایل‌های اضافی برای کاهش حجم APK
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/LICENSE*"
+            excludes += "/META-INF/NOTICE*"
+        }
+    }
 }
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.core:core-ktx:1.15.0")
-
-    // خط WireGuard حذف شد چون با Xray تداخل دارد
 
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
@@ -58,6 +65,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // وابستگی به libXray
+    // فراخوانی کتابخانه Xray (مطمئن شوید فایل libs/libXray.aar وجود دارد)
     implementation(files("libs/libXray.aar"))
 }
