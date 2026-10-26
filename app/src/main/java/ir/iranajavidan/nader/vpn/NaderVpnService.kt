@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,34 +55,32 @@ class NaderVpnService : VpnService() {
         scope.launch {
             try {
                 Log.d("NaderVPN", "در حال ساخت TUN...")
-                // 1. ساخت TUN با تنظیم MTU و استثنا کردن خود اپلیکیشن
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
-                    .setMtu(1500) // مهم برای جلوگیری از خطای بسته‌های داده
+                    .setMtu(1500)
                     .addAddress("10.8.0.2", 32)
                     .addRoute("0.0.0.0", 0)
                     .addRoute("::", 0)
                     .addDnsServer("1.1.1.1")
-                    .addDisallowedApplication(packageName) // جلوگیری از حلقه ترافیک خود اپ
+                    .addDisallowedApplication(packageName)
                     .establish()
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
                 Log.d("NaderVPN", "TUN ساخته شد. FD: ${vpnInterface!!.fd}")
 
-                // 2. Controller برای Protect کردن سوکت‌های Xray
                 dialerController = XrayDialerController(this@NaderVpnService)
                 LibXray.registerDialerController(dialerController)
 
-                // 3. تغییر کانفیگ و تزریق TUN FD
-                val xrayJson = JSONObject(configText)
+                val xrayJson = try {
+                    JSONObject(configText)
+                } catch (e: Exception) {
+                    throw Exception("خطا در خواندن کانفیگ. فرمت JSON معتبر نیست.")
+                }
                 
-                // مهم: کانفیگ را مجبور می‌کنیم از tun استفاده کند
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
-                    put("settings", JSONObject().apply {
-                        put("mtu", 1500)
-                    })
+                    put("settings", JSONObject().apply { put("mtu", 1500) })
                 })
                 xrayJson.put("inbounds", newInbounds)
 
@@ -89,7 +88,6 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // 4. اجرای Xray
                 Log.d("NaderVPN", "در حال اجرای Xray...")
                 val request = JSONObject()
                     .put("apiVersion", 1)
@@ -100,8 +98,8 @@ class NaderVpnService : VpnService() {
                 check(responseText.isNotBlank()) { "Empty response from libXray" }
 
                 val response = JSONObject(responseText)
-                check(response.optBoolean("success", false)) {
-                    response.optString("error", "Xray start failed")
+                if (!response.optBoolean("success", false)) {
+                    throw Exception("Xray Error: ${response.optString("error", "Unknown error")}")
                 }
 
                 Log.d("NaderVPN", "Xray با موفقیت اجرا شد.")
@@ -110,7 +108,13 @@ class NaderVpnService : VpnService() {
             } catch (e: Exception) {
                 Log.e("NaderVPN", "خطا در اتصال", e)
                 running.set(false)
-                updateNotification("اتصال ناموفق: ${e.message ?: "خطای ناشناخته"}")
+                
+                // نمایش خطا به کاربر روی صفحه گوشی
+                scope.launch(Dispatchers.Main) {
+                    Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+                
+                updateNotification("اتصال ناموفق: ${e.message}")
                 stopXrayInternal()
                 closeVpn()
                 stopForeground(STOP_FOREGROUND_REMOVE)
