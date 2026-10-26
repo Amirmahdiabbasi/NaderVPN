@@ -1,0 +1,66 @@
+======================================================= 
+ NaderVPN / XRAY FULL CHECK
+ =======================================================
+
+[FILES]
+ [OK] libXray.aar 99153232
+ [OK] libXray-sources.jar 21598
+ [OK] inspect-libxray.jar 30842
+ [OK] libxray-api.txt 10897
+
+[ARCHIVES / ABI]
+ [OK] libXray.aar: 9 entries
+ [OK] libXray-sources.jar: 25 entries
+ [OK] inspect-libxray.jar: 36 entries
+ ABI: arm64-v8a, armeabi-v7a, x86, x86_64
+
+[LIBXRAY API]
+ LibXray    1
+ RunXray    0
+ TestXray   0
+ Ping       4
+ Geo        3
+ Share      3
+ Age        5
+ Error      2
+
+[XRAY INDICATORS]
+ [NO ] xray-core    0
+ [YES] routing      1
+ [YES] proxy        72
+ [NO ] dispatcher   0
+ [NO ] sniffer      0
+ [YES] LibXray      201
+
+[ANDROID]
+ Source/config: 21
+ [YES] LibXray
+ [YES] RunXray
+ [YES] TestXray
+ [YES] VpnService
+ [NO ] libgojni
+ [YES] xray
+
+[BUILD]
+ [FAIL] BUILD FAILED
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 2m 35s
+
+======================================================= 
+SUMMARY
+=======================================================
+ [OK] AAR
+ [OK] Sources
+ [OK] Inspector
+ [OK] API
+ [OK] ABI
+ [OK] LibXray
+ [OK] VPN
+ [OK] Xray
+
+Detected: 8/8
+توجه: این عدد درصد کارکرد VPN نیست.

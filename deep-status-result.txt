@@ -1,0 +1,223 @@
+
+==============================================================
+              NaderVPN DEEP BUILD STATUS
+==============================================================
+
+--------------------------------------------------------------
+1. PROJECT
+--------------------------------------------------------------
+  [INFO] ROOT=/data/data/com.termux/files/home/NaderVPN
+  [OK]   Gradle settings
+  [OK]   gradlew executable
+  [OK]   Gradle wrapper properties
+  [OK]   app directory
+
+--------------------------------------------------------------
+2. JAVA
+--------------------------------------------------------------
+  [OK]   java: /data/data/com.termux/files/usr/bin/java
+openjdk version "21.0.12" 2026-07-21
+OpenJDK Runtime Environment (build 21.0.12)
+OpenJDK 64-Bit Server VM (build 21.0.12, mixed mode)
+  [OK]   javac: /data/data/com.termux/files/usr/bin/javac
+javac 21.0.12
+
+  [INFO] JAVA_HOME=/data/data/com.termux/files/usr/lib/jvm/java-21-openjdk/
+  [OK]   JAVA_HOME valid
+
+--------------------------------------------------------------
+3. GRADLE
+--------------------------------------------------------------
+  [OK]   system Gradle
+Gradle 9.7.1
+Launcher JVM:  21.0.12 (Termux 21.0.12)
+Daemon JVM:    /data/data/com.termux/files/usr/lib/jvm/java-21-openjdk (no Daemon JVM specified, using current Java home)
+OS:            Linux 6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k aarch64
+
+  [INFO] wrapper:
+Gradle 9.7.1
+Launcher JVM:  21.0.12 (Termux 21.0.12)
+Daemon JVM:    /data/data/com.termux/files/usr/lib/jvm/java-21-openjdk (no Daemon JVM specified, using current Java home)
+OS:            Linux 6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k aarch64
+
+--------------------------------------------------------------
+4. ANDROID SDK VARIABLES
+--------------------------------------------------------------
+  ANDROID_HOME=<empty>
+  ANDROID_SDK_ROOT=<empty>
+  DETECTED_SDK=/data/data/com.termux/files/home/android-sdk
+  [FAIL] Android SDK directory does not exist
+
+--------------------------------------------------------------
+5. SDK DIRECTORY
+--------------------------------------------------------------
+  [FAIL] Cannot inspect SDK because SDK directory is missing
+
+--------------------------------------------------------------
+6. REQUIRED ANDROID COMPONENTS
+--------------------------------------------------------------
+  [FAIL] SDK unavailable
+
+--------------------------------------------------------------
+7. INSTALLED PLATFORMS
+--------------------------------------------------------------
+  [INFO] No platforms directory
+
+--------------------------------------------------------------
+8. INSTALLED BUILD TOOLS
+--------------------------------------------------------------
+  [INFO] No build-tools directory
+
+--------------------------------------------------------------
+9. SDK MANAGER
+--------------------------------------------------------------
+  [FAIL] sdkmanager not found
+
+--------------------------------------------------------------
+10. LOCAL.PROPERTIES
+--------------------------------------------------------------
+  [OK]   local.properties exists
+sdk.dir=/data/data/com.termux/files/home/android-sdk
+  [FAIL] local.properties points to missing SDK
+
+--------------------------------------------------------------
+11. LIBXRAY FILES
+--------------------------------------------------------------
+  [OK]   libXray.aar (99153232 bytes)
+  [OK]   libXray-sources.jar (21598 bytes)
+  [OK]   inspect-libxray.jar (30842 bytes)
+  [OK]   libxray-api.txt (10897 bytes)
+
+--------------------------------------------------------------
+12. LIBXRAY AAR
+--------------------------------------------------------------
+  entries: 9
+  ABIs: arm64-v8a, armeabi-v7a, x86, x86_64
+  [OK]  jni/arm64-v8a/libgojni.so
+  [OK]  jni/armeabi-v7a/libgojni.so
+  [OK]  jni/x86/libgojni.so
+  [OK]  jni/x86_64/libgojni.so
+
+--------------------------------------------------------------
+13. LIBXRAY JAVA API
+--------------------------------------------------------------
+  API size: 10897 bytes
+  [OK]   LibXray
+  [OK]   RunXrayRequest
+  [OK]   TestXrayRequest
+  [OK]   DialerController
+  [OK]   ProcessFinder
+  [OK]   PingBatchRequest
+  [OK]   GetXrayStateResponse
+  [OK]   XrayVersionResponse
+
+--------------------------------------------------------------
+14. ANDROID MANIFEST
+--------------------------------------------------------------
+  [OK]   AndroidManifest.xml
+
+  [INFO] VPN service:
+7:        android:name="android.permission.FOREGROUND_SERVICE" />
+10:        android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+33:            android:name=".vpn.NaderVpnService"
+34:            android:permission="android.permission.BIND_VPN_SERVICE"
+43:                <action android:name="android.net.VpnService" />
+
+--------------------------------------------------------------
+15. GRADLE ANDROID CONFIG
+--------------------------------------------------------------
+  [OK]   app/build.gradle.kts
+
+8:    namespace = "ir.iranajavidan.nader"
+9:    compileSdk = 35
+13:        minSdk = 26
+14:        targetSdk = 35
+
+--------------------------------------------------------------
+16. XRAY SOURCE REFERENCES
+--------------------------------------------------------------
+app/src/main/AndroidManifest.xml:33:            android:name=".vpn.NaderVpnService"
+app/src/main/AndroidManifest.xml:43:                <action android:name="android.net.VpnService" />
+app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:7:import android.net.VpnService
+app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:25:import ir.iranajavidan.nader.vpn.NaderVpnService
+app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:423:            VpnService.prepare(this)
+app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:448:                NaderVpnService::class.java
+app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:452:                    NaderVpnService.ACTION_CONNECT
+app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:455:                    NaderVpnService.EXTRA_CONFIG,
+app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:488:                NaderVpnService::class.java
+app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:492:                    NaderVpnService.ACTION_DISCONNECT
+app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:7:import android.net.VpnService
+app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:16:import libXray.LibXray
+app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:20:class NaderVpnService : VpnService() {
+app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:107:                    XrayDialerController(this@NaderVpnService)
+app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:109:                LibXray.registerDialerController(
+app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:152:                    LibXray.invoke(request.toString())
+app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:229:            LibXray.invoke(
+app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:235:            LibXray.resetDNS()
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:3:import android.net.VpnService
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:7:    private val vpnService: VpnService
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:3:import libXray.LibXray
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:6:class XrayEngine {
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:14:            LibXray.invoke(request.toString())
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:37:            LibXray.invoke(request.toString())
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:56:            LibXray.invoke(request.toString())
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:71:            LibXray.invoke(request.toString())
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:86:            LibXray.invoke(request.toString())
+app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:109:            LibXray.invoke(request.toString())
+
+--------------------------------------------------------------
+17. GRADLE HELP
+--------------------------------------------------------------
+  Running Gradle help...
+tee: /tmp/nadervpn-gradle-help.log: Permission denied
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Warning: Unable to set daemon's environment variables to match the client because: 
+  There is no native integration with this operating environment.
+  If the daemon was started with a significantly different environment from the client, and your build 
+  relies on environment variables, you may experience unexpected behavior.
+Daemon will be stopped at the end of the build 
+
+> Task :help
+
+Welcome to Gradle 9.7.1.
+
+To run a build, run gradle <task> ...
+
+To see a list of available tasks, run gradle tasks
+
+To see more detail about a task, run gradle help --task <task>
+
+To see a list of command-line options, run gradle --help
+
+For more detail on using Gradle, see https://docs.gradle.org/9.7.1/userguide/command_line_interface.html
+
+For troubleshooting, visit https://help.gradle.org
+
+[Incubating] Problems report is available at: file:///data/data/com.termux/files/home/NaderVPN/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 42s
+1 actionable task: 1 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
+
+--------------------------------------------------------------
+18. BUILD TOOLS DIRECT TEST
+--------------------------------------------------------------
+  [FAIL] Cannot test Build Tools 34.0.0
+
+--------------------------------------------------------------
+19. FINAL DIAGNOSIS
+--------------------------------------------------------------
+
+  >>> MAIN PROBLEM:
+  Android SDK is NOT installed/detected.
+
+
+==============================================================
+                    END OF DIAGNOSTIC
+==============================================================

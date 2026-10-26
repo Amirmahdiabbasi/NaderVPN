@@ -1,0 +1,268 @@
+============================================================
+              NaderVPN PROJECT STATUS CHECK
+============================================================
+
+[1] PROJECT
+  [INFO] Path: /data/data/com.termux/files/home/NaderVPN
+  [OK]  Gradle settings
+  [OK]  gradlew
+  [OK]  Gradle wrapper properties
+  [OK]  app/
+
+[2] JAVA / GRADLE
+  [OK]  Java: /data/data/com.termux/files/usr/bin/java
+openjdk version "21.0.12" 2026-07-21
+OpenJDK Runtime Environment (build 21.0.12)
+OpenJDK 64-Bit Server VM (build 21.0.12, mixed mode)
+  [OK]  Javac: /data/data/com.termux/files/usr/bin/javac
+javac 21.0.12
+  [OK]  System Gradle: /data/data/com.termux/files/usr/bin/gradle
+Gradle 9.7.1
+Launcher JVM:  21.0.12 (Termux 21.0.12)
+Daemon JVM:    /data/data/com.termux/files/usr/lib/jvm/java-21-openjdk (no Daemon JVM specified, using current Java home)
+OS:            Linux 6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k aarch64
+  [INFO] Wrapper version:
+Gradle 9.7.1
+Launcher JVM:  21.0.12 (Termux 21.0.12)
+Daemon JVM:    /data/data/com.termux/files/usr/lib/jvm/java-21-openjdk (no Daemon JVM specified, using current Java home)
+OS:            Linux 6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k aarch64
+
+[3] ANDROID SDK
+  ANDROID_HOME=<empty>
+  ANDROID_SDK_ROOT=<empty>
+  [--]  Android SDK not found
+  [INFO] local.properties:
+sdk.dir=/data/data/com.termux/files/home/android-sdk
+
+[4] SDK COMPONENTS
+  [--]  Cannot inspect SDK components
+
+[5] LIBXRAY
+  [OK]  libXray.aar (99153232 bytes)
+  [OK]  libXray-sources.jar (21598 bytes)
+  [OK]  inspect-libxray.jar (30842 bytes)
+  [OK]  libxray-api.txt (10897 bytes)
+
+[6] LIBXRAY ARCHIVES
+  [OK] libXray.aar: 9 entries
+        jni/armeabi-v7a/libgojni.so
+        jni/arm64-v8a/libgojni.so
+        jni/x86/libgojni.so
+        jni/x86_64/libgojni.so
+  [OK] libXray-sources.jar: 25 entries
+        libXray/AgeDecryptConfig.java
+        libXray/ConvertShareLinksToXrayJsonRequest.java
+        libXray/ConvertXrayJsonToShareLinksRequest.java
+        libXray/ConvertXrayJsonToShareLinksResponse.java
+        libXray/CountGeoDataRequest.java
+        libXray/DialerController.java
+        libXray/GenerateAgeKeyPairRequest.java
+        libXray/GenerateAgeKeyPairResponse.java
+        libXray/GetFreePortsRequest.java
+        libXray/GetFreePortsResponse.java
+        libXray/GetXrayStateResponse.java
+        libXray/LibXray.java
+        libXray/LibXrayInvokeRequest.java
+        libXray/PingBatchItemRequest.java
+        libXray/PingBatchItemResponse.java
+        libXray/PingBatchRequest.java
+        libXray/PingBatchResponse.java
+        libXray/ProcessFinder.java
+        libXray/RunXrayRequest.java
+        libXray/TestXrayRequest.java
+        libXray/XrayVersionResponse.java
+  [OK] inspect-libxray.jar: 36 entries
+        libXray/AgeDecryptConfig.class
+        libXray/ConvertShareLinksToXrayJsonRequest.class
+        libXray/ConvertXrayJsonToShareLinksRequest.class
+        libXray/ConvertXrayJsonToShareLinksResponse.class
+        libXray/CountGeoDataRequest.class
+        libXray/DialerController.class
+        libXray/GenerateAgeKeyPairRequest.class
+        libXray/GenerateAgeKeyPairResponse.class
+        libXray/GetFreePortsRequest.class
+        libXray/GetFreePortsResponse.class
+        libXray/GetXrayStateResponse.class
+        libXray/LibXray$proxyDialerController.class
+        libXray/LibXray$proxyProcessFinder.class
+        libXray/LibXray.class
+        libXray/LibXrayInvokeRequest.class
+        libXray/PingBatchItemRequest.class
+        libXray/PingBatchItemResponse.class
+        libXray/PingBatchRequest.class
+        libXray/PingBatchResponse.class
+        libXray/ProcessFinder.class
+        libXray/RunXrayRequest.class
+        libXray/TestXrayRequest.class
+        libXray/XrayVersionResponse.class
+
+[7] NATIVE ABI
+  [OK] arm64-v8a
+  [OK] armeabi-v7a
+  [OK] x86
+  [OK] x86_64
+
+[8] ANDROID SOURCE
+  Source/config files: 21
+  [OK]  LibXray -> 21 files
+  [OK]  RunXray -> 14 files
+  [OK]  TestXray -> 13 files
+  [OK]  VpnService -> 10 files
+  [OK]  Xray -> 21 files
+  [OK]  libgojni -> 8 files
+
+[9] ANDROID CONFIG
+  [OK]  app/src/main/AndroidManifest.xml
+  [OK]  app/build.gradle.kts
+
+  [INFO] Manifest VPN entries:
+4:    <uses-permission android:name="android.permission.INTERNET" />
+7:        android:name="android.permission.FOREGROUND_SERVICE" />
+10:        android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+13:        android:name="android.permission.POST_NOTIFICATIONS" />
+33:            android:name=".vpn.NaderVpnService"
+34:            android:permission="android.permission.BIND_VPN_SERVICE"
+43:                <action android:name="android.net.VpnService" />
+
+[10] XRAY REFERENCES
+./app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:16:import libXray.LibXray
+./app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:42:    private var dialerController: XrayDialerController? = null
+./app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:107:                    XrayDialerController(this@NaderVpnService)
+./app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:109:                LibXray.registerDialerController(
+./app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:152:                    LibXray.invoke(request.toString())
+./app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:229:            LibXray.invoke(
+./app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:235:            LibXray.resetDNS()
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:6:class XrayDialerController(
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:3:import libXray.LibXray
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:6:class XrayEngine {
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:14:            LibXray.invoke(request.toString())
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:37:            LibXray.invoke(request.toString())
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:56:            LibXray.invoke(request.toString())
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:71:            LibXray.invoke(request.toString())
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:86:            LibXray.invoke(request.toString())
+./app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:109:            LibXray.invoke(request.toString())
+./libxray-api.txt:13:inspect/classes/libXray/LibXray$proxyDialerController.class
+./libxray-api.txt:14:inspect/classes/libXray/LibXray$proxyProcessFinder.class
+./libxray-api.txt:15:inspect/classes/libXray/LibXray.class
+./libxray-api.txt:16:inspect/classes/libXray/LibXrayInvokeRequest.class
+./libxray-api.txt:22:inspect/classes/libXray/RunXrayRequest.class
+./libxray-api.txt:23:inspect/classes/libXray/TestXrayRequest.class
+./libxray-api.txt:158:===== libXray.LibXray =====
+./libxray-api.txt:159:Compiled from "LibXray.java"
+./libxray-api.txt:160:public abstract class libXray.LibXray {
+./libxray-api.txt:161:  public static final long LibXrayAPIVersion;
+./libxray-api.txt:171:===== libXray.LibXrayInvokeRequest =====
+./libxray-api.txt:172:Compiled from "LibXrayInvokeRequest.java"
+./libxray-api.txt:173:public final class libXray.LibXrayInvokeRequest implements go.Seq$Proxy {
+./libxray-api.txt:175:  public libXray.LibXrayInvokeRequest();
+./libxray-api.txt:243:===== libXray.RunXrayRequest =====
+./libxray-api.txt:244:Compiled from "RunXrayRequest.java"
+./libxray-api.txt:245:public final class libXray.RunXrayRequest implements go.Seq$Proxy {
+./libxray-api.txt:247:  public libXray.RunXrayRequest();
+./libxray-api.txt:255:===== libXray.TestXrayRequest =====
+./libxray-api.txt:256:Compiled from "TestXrayRequest.java"
+./libxray-api.txt:257:public final class libXray.TestXrayRequest implements go.Seq$Proxy {
+./libxray-api.txt:259:  public libXray.TestXrayRequest();
+./fullcheck.py:37: "LibXray":r"\bLibXray\b",
+./fullcheck.py:38: "RunXray":r"\bRunXray\b",
+./fullcheck.py:39: "TestXray":r"\bTestXray\b",
+./fullcheck.py:64: "LibXray":r"\bLibXray\b"
+./fullcheck.py:81:        for k in ["LibXray","RunXray","TestXray","VpnService","libgojni","xray"]:
+./fullcheck.py:86:for k in ["LibXray","RunXray","TestXray","VpnService","libgojni","xray"]:
+./fullcheck.py:107:"LibXray":"LibXray" in hits,
+./fullcheck-result.txt:18: LibXray    1
+./fullcheck-result.txt:19: RunXray    0
+./fullcheck-result.txt:20: TestXray   0
+./fullcheck-result.txt:33: [YES] LibXray      201
+./fullcheck-result.txt:37: [YES] LibXray
+./fullcheck-result.txt:38: [YES] RunXray
+./fullcheck-result.txt:39: [YES] TestXray
+./fullcheck-result.txt:41: [NO ] libgojni
+./fullcheck-result.txt:61: [OK] LibXray
+./diagnose.sh:235:            grep -Ei 'jni/.+\.so|libgojni|\.so$'
+./diagnose.sh:289:        'LibXray|RunXray|TestXray|Ping|Geo|Share|Age|Dialer|Process|State|Port|Error' \
+./diagnose.sh:304:    echo "--- LibXray.java ---"
+./diagnose.sh:307:        'libXray/LibXray.java' 2>/dev/null |
+./diagnose.sh:327:            'LibXray|RunXray|TestXray|Ping|Dialer|Process|Geo|State|Port'
+./diagnose.sh:394:    'LibXray|RunXray|TestXray|VpnService|libgojni|xray|DialerController|ProcessFinder|PingBatch' \
+./diagnose.sh:409:    'RunXray' \
+./diagnose.sh:410:    'TestXray' \
+./diagnose.sh:411:    'LibXray' \
+./diagnose.sh:494:            'lib/.+\.so|libgojni|xray'
+./diagnose.sh:807:    'LibXray|RunXray|TestXray' \
+./diagnose.sh:842:printf "%-25s : %s\n" "LibXray/Xray calls" \
+./diagnose.sh:867:            info "Project contains both Xray/LibXray and VpnService integration."
+./diagnose-result.txt:163:/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt
+./diagnose-result.txt:164:/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt
+./diagnose-result.txt:187: 66684884  1980-00-00 00:00   jni/armeabi-v7a/libgojni.so
+./diagnose-result.txt:188: 50827208  1980-00-00 00:00   jni/arm64-v8a/libgojni.so
+./diagnose-result.txt:189: 67021968  1980-00-00 00:00   jni/x86/libgojni.so
+./diagnose-result.txt:190: 53985120  1980-00-00 00:00   jni/x86_64/libgojni.so
+./diagnose-result.txt:197: 66684884  1980-00-00 00:00   jni/armeabi-v7a/libgojni.so
+./diagnose-result.txt:198: 50827208  1980-00-00 00:00   jni/arm64-v8a/libgojni.so
+./diagnose-result.txt:199: 67021968  1980-00-00 00:00   jni/x86/libgojni.so
+./diagnose-result.txt:200: 53985120  1980-00-00 00:00   jni/x86_64/libgojni.so
+./diagnose-result.txt:239:13:inspect/classes/libXray/LibXray$proxyDialerController.class
+./diagnose-result.txt:240:14:inspect/classes/libXray/LibXray$proxyProcessFinder.class
+./diagnose-result.txt:241:15:inspect/classes/libXray/LibXray.class
+
+[11] LOCAL PROPERTIES
+sdk.dir=/data/data/com.termux/files/home/android-sdk
+
+[12] GRADLE CHECK
+  Running Gradle help...
+Welcome to Gradle 9.7.1.
+
+To run a build, run gradle <task> ...
+
+To see a list of available tasks, run gradle tasks
+
+To see more detail about a task, run gradle help --task <task>
+
+To see a list of command-line options, run gradle --help
+
+For more detail on using Gradle, see https://docs.gradle.org/9.7.1/userguide/command_line_interface.html
+
+For troubleshooting, visit https://help.gradle.org
+
+[Incubating] Problems report is available at: file:///data/data/com.termux/files/home/NaderVPN/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 47s
+1 actionable task: 1 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
+
+[13] GIT
+ M build/reports/problems/problems-report.html
+?? .gradle/9.7.1/executionHistory/
+?? analyze.py
+?? build-error.txt
+?? build.log
+?? diagnose-result.txt
+?? diagnose.sh
+?? fullcheck-result.txt
+?? fullcheck.py
+?? inspect-libxray.jar
+?? inspect-native/
+?? local.properties
+?? project-status-result.txt
+?? project-status.sh
+?? result.txt
+
+============================================================
+                     FINAL STATUS
+============================================================
+  [--]  SDK PATH
+  [--]  Build Tools 34.0.0
+  [--]  Android Platform 34
+  [OK]  LibXray AAR
+
+NOTE:
+این اسکریپت فقط وضعیت را بررسی می‌کند.
+هیچ package، SDK یا فایل پروژه‌ای را نصب/حذف نمی‌کند.
+============================================================

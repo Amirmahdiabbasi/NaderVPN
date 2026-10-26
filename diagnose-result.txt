@@ -1,0 +1,922 @@
+============================================================
+        NaderVPN / XRAY TERMUX FULL DIAGNOSTIC
+============================================================
+Date: Thu Sep  3 20:57:37 +0330 2026
+Root: /data/data/com.termux/files/home/NaderVPN
+
+
+============================================================
+[1] TERMUX ENVIRONMENT
+============================================================
+  [INFO] uname: Linux localhost 6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k #1 SMP PREEMPT Fri Jul 11 22:46:09 UTC 2025 aarch64 Android
+  [INFO] Termux prefix: /data/data/com.termux/files/usr
+  [INFO] HOME: /data/data/com.termux/files/home
+Termux Variables:
+TERMUX_APK_RELEASE=F_DROID
+TERMUX_APP_PACKAGE_MANAGER=apt
+TERMUX_APP_PID=10234
+TERMUX_APP__DATA_DIR=/data/user/0/com.termux
+TERMUX_APP__LEGACY_DATA_DIR=/data/data/com.termux
+TERMUX_APP__SE_FILE_CONTEXT=u:object_r:app_data_file:s0:c4,c258,c512,c768
+TERMUX_APP__SE_INFO=default:targetSdkVersion=28:complete
+TERMUX_IS_DEBUGGABLE_BUILD=0
+TERMUX_MAIN_PACKAGE_FORMAT=debian
+TERMUX_VERSION=0.118.3
+TERMUX__HOME=/data/data/com.termux/files/home
+TERMUX__PREFIX=/data/data/com.termux/files/usr
+TERMUX__ROOTFS_DIR=/data/data/com.termux/files
+TERMUX__SE_PROCESS_CONTEXT=u:r:untrusted_app_27:s0:c4,c258,c512,c768
+TERMUX__USER_ID=0
+Packages CPU architecture:
+aarch64
+Subscribed repositories:
+# sources.list
+deb https://mirrors.zju.edu.cn/termux/apt/termux-main stable main
+Updatable packages:
+attr/stable 2.6.0 aarch64 [upgradable from: 2.5.2-1]
+bash/stable 5.3.15 aarch64 [upgradable from: 5.3.9-1]
+command-not-found/stable 3.5.0-9 aarch64 [upgradable from: 3.5.0-1]
+debianutils/stable 5.24 aarch64 [upgradable from: 5.23.2-1]
+dialog/stable 1.3-20260721-0 aarch64 [upgradable from: 1.3-20260107-1]
+dos2unix/stable 7.5.7 aarch64 [upgradable from: 7.5.6]
+ed/stable 1.22.6 aarch64 [upgradable from: 1.22.5]
+glib/stable 2.88.3 aarch64 [upgradable from: 2.88.2-1]
+libacl/stable 2.4.0 aarch64 [upgradable from: 2.3.2]
+libandroid-stub/stable 29-3 aarch64 [upgradable from: 29-2]
+libcap-ng/stable 2:0.9.5 aarch64 [upgradable from: 2:0.9.3]
+libdb/stable 18.1.40-6 aarch64 [upgradable from: 18.1.40-5]
+libedit/stable 20260512-3.1-0 aarch64 [upgradable from: 20240517-3.1-1]
+libexpat/stable 2.8.4 aarch64 [upgradable from: 2.8.2]
+libgcrypt/stable 1.12.2 aarch64 [upgradable from: 1.11.2-1]
+libgnutls/stable 3.8.13-1 aarch64 [upgradable from: 3.8.13]
+libgpg-error/stable 1.61 aarch64 [upgradable from: 1.58]
+libnghttp2/stable 1.70.0 aarch64 [upgradable from: 1.69.0]
+libnghttp3/stable 1.18.0 aarch64 [upgradable from: 1.17.0]
+libngtcp2/stable 1.25.0 aarch64 [upgradable from: 1.24.0]
+libsmartcols/stable 2.42.1-4 aarch64 [upgradable from: 2.42.1-3]
+libsqlite/stable 3.53.4 aarch64 [upgradable from: 3.53.3]
+libunbound/stable 1.26.0 aarch64 [upgradable from: 1.25.1-1]
+libunistring/stable 1.4.2 aarch64 [upgradable from: 1.3-1]
+libuuid/stable 2.42.1-4 aarch64 [upgradable from: 2.42.1-3]
+nano/stable 9.2-1 aarch64 [upgradable from: 9.1]
+nodejs/stable 26.4.0-1 aarch64 [upgradable from: 26.3.1]
+npm/stable 11.19.1 all [upgradable from: 11.18.0]
+openssh-sftp-server/stable 10.5p1 aarch64 [upgradable from: 10.4p1]
+openssh/stable 10.5p1 aarch64 [upgradable from: 10.4p1]
+python-pip/stable 26.2.1 all [upgradable from: 26.1.2-1]
+tar/stable 1.35-3 aarch64 [upgradable from: 1.35-2]
+termux-keyring/stable 3.14 all [upgradable from: 3.13]
+termux-licenses/stable 2.2 all [upgradable from: 2.1]
+util-linux/stable 2.42.1-4 aarch64 [upgradable from: 2.42.1-3]
+termux-tools version:
+1.45.0
+Android version:
+16
+Kernel build information:
+Linux localhost 6.6.89-android15-8-g5a0ffb447c1d-ab13771415-4k #1 SMP PREEMPT Fri Jul 11 22:46:09 UTC 2025 aarch64 Android
+Device manufacturer:
+Xiaomi
+Device model:
+2404APC5FG
+Supported ABIs:
+SUPPORTED_ABIS: arm64-v8a,armeabi-v7a,armeabi
+SUPPORTED_32_BIT_ABIS: armeabi-v7a,armeabi
+SUPPORTED_64_BIT_ABIS: arm64-v8a
+LD Variables:
+LD_LIBRARY_PATH=
+LD_PRELOAD=/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so
+
+  [OK]   bash -> /data/data/com.termux/files/usr/bin/bash
+  [OK]   java -> /data/data/com.termux/files/usr/bin/java
+  [OK]   javac -> /data/data/com.termux/files/usr/bin/javac
+  [OK]   gradle -> /data/data/com.termux/files/usr/bin/gradle
+  [OK]   git -> /data/data/com.termux/files/usr/bin/git
+  [OK]   unzip -> /data/data/com.termux/files/usr/bin/unzip
+  [WARN] zip -> NOT FOUND
+  [OK]   grep -> /data/data/com.termux/files/usr/bin/grep
+  [OK]   sed -> /data/data/com.termux/files/usr/bin/sed
+  [OK]   awk -> /data/data/com.termux/files/usr/bin/awk
+  [OK]   find -> /data/data/com.termux/files/usr/bin/find
+  [WARN] file -> NOT FOUND
+  [OK]   strings -> /data/data/com.termux/files/usr/bin/strings
+  [OK]   sha256sum -> /data/data/com.termux/files/usr/bin/sha256sum
+
+openjdk version "21.0.12" 2026-07-21
+OpenJDK Runtime Environment (build 21.0.12)
+OpenJDK 64-Bit Server VM (build 21.0.12, mixed mode)
+javac 21.0.12
+
+------------------------------------------------------------
+Gradle 9.7.1
+------------------------------------------------------------
+
+Build time:    2026-08-19 14:16:09 UTC
+Revision:      92f0512e7f06d84621afba191f75e265363890cf
+
+Kotlin:        2.4.0
+Groovy:        4.0.32
+Ant:           Apache Ant(TM) version 1.10.17 compiled on April 6 2026
+Launcher JVM:  21.0.12 (Termux 21.0.12)
+
+============================================================
+[2] ANDROID SDK
+============================================================
+ANDROID_HOME=
+ANDROID_SDK_ROOT=
+  [FAIL] Android SDK directory NOT FOUND
+  [OK]   local.properties exists
+  --- local.properties ---
+sdk.dir=/data/data/com.termux/files/home/android-sdk
+  ------------------------
+
+============================================================
+[3] PROJECT STRUCTURE
+============================================================
+  [INFO] settings.gradle not found
+  [OK]   settings.gradle.kts
+  [INFO] build.gradle not found
+  [OK]   build.gradle.kts
+  [OK]   gradle.properties
+  [OK]   gradlew
+  [OK]   app
+  [OK]   app/src
+  [OK]   app/src/main
+  [OK]   app/src/main/AndroidManifest.xml
+
+Important project files:
+/data/data/com.termux/files/home/NaderVPN/app/build.gradle.kts
+/data/data/com.termux/files/home/NaderVPN/app/src/main/AndroidManifest.xml
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/ProtocolAdapter.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/ProtocolManager.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolConfig.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolType.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/storage/ConfigStore.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/storage/ServerStore.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/ui/NaderHome.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderViewModel.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayCoremanager.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt
+/data/data/com.termux/files/home/NaderVPN/app/src/main/res/values/styles.xml
+/data/data/com.termux/files/home/NaderVPN/build.gradle.kts
+/data/data/com.termux/files/home/NaderVPN/settings.gradle.kts
+
+============================================================
+[4] LIBXRAY FILES
+============================================================
+  [OK]   libXray.aar : 99153232 bytes
+  [OK]   libXray-sources.jar : 21598 bytes
+  [OK]   inspect-libxray.jar : 30842 bytes
+  [OK]   libxray-api.txt : 10897 bytes
+
+============================================================
+[5] LIBXRAY AAR CONTENT
+============================================================
+  [OK]   libXray.aar ZIP integrity
+Archive:  /data/data/com.termux/files/home/NaderVPN/libXray.aar
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+      146  1980-00-00 00:00   AndroidManifest.xml
+       55  1980-00-00 00:00   proguard.txt
+    30842  1980-00-00 00:00   classes.jar
+ 66684884  1980-00-00 00:00   jni/armeabi-v7a/libgojni.so
+ 50827208  1980-00-00 00:00   jni/arm64-v8a/libgojni.so
+ 67021968  1980-00-00 00:00   jni/x86/libgojni.so
+ 53985120  1980-00-00 00:00   jni/x86_64/libgojni.so
+        0  1980-00-00 00:00   R.txt
+        0  1980-00-00 00:00   res/
+---------                     -------
+238550223                     9 files
+
+--- Native libraries ---
+ 66684884  1980-00-00 00:00   jni/armeabi-v7a/libgojni.so
+ 50827208  1980-00-00 00:00   jni/arm64-v8a/libgojni.so
+ 67021968  1980-00-00 00:00   jni/x86/libgojni.so
+ 53985120  1980-00-00 00:00   jni/x86_64/libgojni.so
+
+--- Classes/JAR ---
+      146  1980-00-00 00:00   AndroidManifest.xml
+       55  1980-00-00 00:00   proguard.txt
+    30842  1980-00-00 00:00   classes.jar
+
+============================================================
+[6] NATIVE ABI
+============================================================
+jni/arm64-v8a/
+jni/armeabi-v7a/
+jni/x86/
+jni/x86_64/
+
+  [OK]   arm64-v8a
+  [OK]   armeabi-v7a
+  [OK]   x86
+  [OK]   x86_64
+
+============================================================
+[7] LIBXRAY API / SOURCE
+============================================================
+--- API size ---
+10897 /data/data/com.termux/files/home/NaderVPN/libxray-api.txt
+
+--- Important API names ---
+1:===== ALL LIBXRAY CLASSES =====
+2:inspect/classes/libXray/AgeDecryptConfig.class
+3:inspect/classes/libXray/ConvertShareLinksToXrayJsonRequest.class
+4:inspect/classes/libXray/ConvertXrayJsonToShareLinksRequest.class
+5:inspect/classes/libXray/ConvertXrayJsonToShareLinksResponse.class
+6:inspect/classes/libXray/CountGeoDataRequest.class
+7:inspect/classes/libXray/DialerController.class
+8:inspect/classes/libXray/GenerateAgeKeyPairRequest.class
+9:inspect/classes/libXray/GenerateAgeKeyPairResponse.class
+10:inspect/classes/libXray/GetFreePortsRequest.class
+11:inspect/classes/libXray/GetFreePortsResponse.class
+12:inspect/classes/libXray/GetXrayStateResponse.class
+13:inspect/classes/libXray/LibXray$proxyDialerController.class
+14:inspect/classes/libXray/LibXray$proxyProcessFinder.class
+15:inspect/classes/libXray/LibXray.class
+16:inspect/classes/libXray/LibXrayInvokeRequest.class
+17:inspect/classes/libXray/PingBatchItemRequest.class
+18:inspect/classes/libXray/PingBatchItemResponse.class
+19:inspect/classes/libXray/PingBatchRequest.class
+20:inspect/classes/libXray/PingBatchResponse.class
+21:inspect/classes/libXray/ProcessFinder.class
+22:inspect/classes/libXray/RunXrayRequest.class
+23:inspect/classes/libXray/TestXrayRequest.class
+24:inspect/classes/libXray/XrayVersionResponse.class
+28:===== libXray.AgeDecryptConfig =====
+29:Compiled from "AgeDecryptConfig.java"
+30:public final class libXray.AgeDecryptConfig implements go.Seq$Proxy {
+32:  public libXray.AgeDecryptConfig();
+40:===== libXray.ConvertShareLinksToXrayJsonRequest =====
+41:Compiled from "ConvertShareLinksToXrayJsonRequest.java"
+42:public final class libXray.ConvertShareLinksToXrayJsonRequest implements go.Seq$Proxy {
+44:  public libXray.ConvertShareLinksToXrayJsonRequest();
+47:  public final native libXray.AgeDecryptConfig getAge();
+48:  public final native void setAge(libXray.AgeDecryptConfig);
+54:===== libXray.ConvertXrayJsonToShareLinksRequest =====
+55:Compiled from "ConvertXrayJsonToShareLinksRequest.java"
+56:public final class libXray.ConvertXrayJsonToShareLinksRequest implements go.Seq$Proxy {
+58:  public libXray.ConvertXrayJsonToShareLinksRequest();
+66:===== libXray.ConvertXrayJsonToShareLinksResponse =====
+67:Compiled from "ConvertXrayJsonToShareLinksResponse.java"
+68:public final class libXray.ConvertXrayJsonToShareLinksResponse implements go.Seq$Proxy {
+70:  public libXray.ConvertXrayJsonToShareLinksResponse();
+78:===== libXray.CountGeoDataRequest =====
+79:Compiled from "CountGeoDataRequest.java"
+80:public final class libXray.CountGeoDataRequest implements go.Seq$Proxy {
+82:  public libXray.CountGeoDataRequest();
+85:  public final native java.lang.String getGeoType();
+86:  public final native void setGeoType(java.lang.String);
+94:===== libXray.DialerController =====
+95:Compiled from "DialerController.java"
+96:public interface libXray.DialerController {
+100:===== libXray.GenerateAgeKeyPairRequest =====
+101:Compiled from "GenerateAgeKeyPairRequest.java"
+102:public final class libXray.GenerateAgeKeyPairRequest implements go.Seq$Proxy {
+104:  public libXray.GenerateAgeKeyPairRequest();
+110:===== libXray.GenerateAgeKeyPairResponse =====
+111:Compiled from "GenerateAgeKeyPairResponse.java"
+112:public final class libXray.GenerateAgeKeyPairResponse implements go.Seq$Proxy {
+114:  public libXray.GenerateAgeKeyPairResponse();
+124:===== libXray.GetFreePortsRequest =====
+125:Compiled from "GetFreePortsRequest.java"
+126:public final class libXray.GetFreePortsRequest implements go.Seq$Proxy {
+128:  public libXray.GetFreePortsRequest();
+136:===== libXray.GetFreePortsResponse =====
+137:Compiled from "GetFreePortsResponse.java"
+138:public final class libXray.GetFreePortsResponse implements go.Seq$Proxy {
+140:  public libXray.GetFreePortsResponse();
+146:===== libXray.GetXrayStateResponse =====
+147:Compiled from "GetXrayStateResponse.java"
+148:public final class libXray.GetXrayStateResponse implements go.Seq$Proxy {
+150:  public libXray.GetXrayStateResponse();
+158:===== libXray.LibXray =====
+159:Compiled from "LibXray.java"
+160:public abstract class libXray.LibXray {
+161:  public static final long LibXrayAPIVersion;
+164:  public static native void registerDialerController(libXray.DialerController);
+165:  public static native void registerListenerController(libXray.DialerController);
+166:  public static native void registerProcessFinder(libXray.ProcessFinder, long);
+168:  public static native void setDNS(libXray.DialerController, java.lang.String) throws java.lang.Exception;
+171:===== libXray.LibXrayInvokeRequest =====
+172:Compiled from "LibXrayInvokeRequest.java"
+173:public final class libXray.LibXrayInvokeRequest implements go.Seq$Proxy {
+175:  public libXray.LibXrayInvokeRequest();
+183:===== libXray.PingBatchItemRequest =====
+184:Compiled from "PingBatchItemRequest.java"
+185:public final class libXray.PingBatchItemRequest implements go.Seq$Proxy {
+187:  public libXray.PingBatchItemRequest();
+197:===== libXray.PingBatchItemResponse =====
+198:Compiled from "PingBatchItemResponse.java"
+199:public final class libXray.PingBatchItemResponse implements go.Seq$Proxy {
+201:  public libXray.PingBatchItemResponse();
+206:  public final native java.lang.String getError();
+207:  public final native void setError(java.lang.String);
+213:===== libXray.PingBatchRequest =====
+214:Compiled from "PingBatchRequest.java"
+215:public final class libXray.PingBatchRequest implements go.Seq$Proxy {
+217:  public libXray.PingBatchRequest();
+227:===== libXray.PingBatchResponse =====
+228:Compiled from "PingBatchResponse.java"
+229:public final class libXray.PingBatchResponse implements go.Seq$Proxy {
+231:  public libXray.PingBatchResponse();
+237:===== libXray.ProcessFinder =====
+238:Compiled from "ProcessFinder.java"
+239:public interface libXray.ProcessFinder {
+240:  public abstract long findProcessByConnection(java.lang.String, java.lang.String, long, java.lang.String, long);
+243:===== libXray.RunXrayRequest =====
+244:Compiled from "RunXrayRequest.java"
+245:public final class libXray.RunXrayRequest implements go.Seq$Proxy {
+247:  public libXray.RunXrayRequest();
+255:===== libXray.TestXrayRequest =====
+256:Compiled from "TestXrayRequest.java"
+257:public final class libXray.TestXrayRequest implements go.Seq$Proxy {
+259:  public libXray.TestXrayRequest();
+267:===== libXray.XrayVersionResponse =====
+269:public final class libXray.XrayVersionResponse implements go.Seq$Proxy {
+271:  public libXray.XrayVersionResponse();
+
+--- Java source files ---
+    11122  1980-00-00 00:00   go/Seq.java
+      892  1980-00-00 00:00   go/Universe.java
+      233  1980-00-00 00:00   go/error.java
+     1533  1980-00-00 00:00   libXray/AgeDecryptConfig.java
+     2000  1980-00-00 00:00   libXray/ConvertShareLinksToXrayJsonRequest.java
+     1664  1980-00-00 00:00   libXray/ConvertXrayJsonToShareLinksRequest.java
+     1633  1980-00-00 00:00   libXray/ConvertXrayJsonToShareLinksResponse.java
+     2279  1980-00-00 00:00   libXray/CountGeoDataRequest.java
+      300  1980-00-00 00:00   libXray/DialerController.java
+     1407  1980-00-00 00:00   libXray/GenerateAgeKeyPairRequest.java
+     2039  1980-00-00 00:00   libXray/GenerateAgeKeyPairResponse.java
+     1403  1980-00-00 00:00   libXray/GetFreePortsRequest.java
+     1295  1980-00-00 00:00   libXray/GetFreePortsResponse.java
+     1445  1980-00-00 00:00   libXray/GetXrayStateResponse.java
+     3691  1980-00-00 00:00   libXray/LibXray.java
+     1882  1980-00-00 00:00   libXray/LibXrayInvokeRequest.java
+     2004  1980-00-00 00:00   libXray/PingBatchItemRequest.java
+     2099  1980-00-00 00:00   libXray/PingBatchItemResponse.java
+     1981  1980-00-00 00:00   libXray/PingBatchRequest.java
+     1353  1980-00-00 00:00   libXray/PingBatchResponse.java
+      574  1980-00-00 00:00   libXray/ProcessFinder.java
+     1504  1980-00-00 00:00   libXray/RunXrayRequest.java
+     1512  1980-00-00 00:00   libXray/TestXrayRequest.java
+     1531  1980-00-00 00:00   libXray/XrayVersionResponse.java
+
+--- LibXray.java ---
+// Code generated by gobind. DO NOT EDIT.
+
+// Java class libXray.LibXray is a proxy for talking to a Go program.
+//
+//   autogenerated by gobind -lang=java github.com/xtls/libxray
+package libXray;
+
+import go.Seq;
+
+public abstract class LibXray {
+	static {
+		Seq.touch(); // for loading the native library
+		_init();
+	}
+	
+	private LibXray() {} // uninstantiable
+	
+	// touch is called from other bound packages to initialize this package
+	public static void touch() {}
+	
+	private static native void _init();
+	
+	private static final class proxyDialerController implements Seq.Proxy, DialerController {
+		private final int refnum;
+		
+		@Override public final int incRefnum() {
+		      Seq.incGoRef(refnum, this);
+		      return refnum;
+		}
+		
+		proxyDialerController(int refnum) { this.refnum = refnum; Seq.trackGoRef(refnum, this); }
+		
+		public native boolean protectFd(long p0);
+	}
+	private static final class proxyProcessFinder implements Seq.Proxy, ProcessFinder {
+		private final int refnum;
+		
+		@Override public final int incRefnum() {
+		      Seq.incGoRef(refnum, this);
+		      return refnum;
+		}
+		
+		proxyProcessFinder(int refnum) { this.refnum = refnum; Seq.trackGoRef(refnum, this); }
+		
+		public native long findProcessByConnection(String network, String srcIP, long srcPort, String destIP, long destPort);
+	}
+	
+	// skipped const AgeKeyTypeHybrid with unsupported type: github.com/xtls/libxray.AgeKeyType
+	
+	// skipped const AgeKeyTypeX25519 with unsupported type: github.com/xtls/libxray.AgeKeyType
+	
+	public static final long LibXrayAPIVersion = 2L;
+	// skipped const LibXrayMethodConvertShareLinksToXrayJson with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodConvertXrayJsonToShareLinks with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodCountGeoData with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodGenerateAgeKeyPair with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodGetFreePorts with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodGetXrayState with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodPingBatch with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodRunXray with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodStopXray with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodTestXray with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	// skipped const LibXrayMethodXrayVersion with unsupported type: github.com/xtls/libxray.LibXrayMethod
+	
+	
+	public static native String invoke(String requestJSON);
+	public static native void registerDialerController(DialerController controller);
+	public static native void registerListenerController(DialerController controller);
+	/**
+	 * RegisterProcessFinder -&gt; registers process finder for per-app routing.
+	Pass nil to unregister.
+	sdkVersion = Build.VERSION.SDK_INT.
+	On API &lt; 30, /proc/net/* parsing is used automatically; the Java callback
+	is only called on API 30+.
+	 */
+	public static native void registerProcessFinder(ProcessFinder finder, long sdkVersion);
+	/**
+	 * ResetDNS restores the resolver that was active before SetDNS.
+	 */
+	public static native void resetDNS();
+	/**
+	 * SetDNS installs an Android VPN-aware process resolver. server must be an IP
+	endpoint such as 8.8.8.8:53 or [2001:4860:4860::8888]:53.
+	 */
+	public static native void setDNS(DialerController controller, String server) throws Exception;
+}
+
+============================================================
+[8] COMPILED CLASSES
+============================================================
+  [OK]   inspect-libxray.jar integrity
+
+     1429  1980-00-00 00:00   libXray/AgeDecryptConfig.class
+     1782  1980-00-00 00:00   libXray/ConvertShareLinksToXrayJsonRequest.class
+     1480  1980-00-00 00:00   libXray/ConvertXrayJsonToShareLinksRequest.class
+     1474  1980-00-00 00:00   libXray/ConvertXrayJsonToShareLinksResponse.class
+     1760  1980-00-00 00:00   libXray/CountGeoDataRequest.class
+      148  1980-00-00 00:00   libXray/DialerController.class
+     1217  1980-00-00 00:00   libXray/GenerateAgeKeyPairRequest.class
+     1635  1980-00-00 00:00   libXray/GenerateAgeKeyPairResponse.class
+     1459  1980-00-00 00:00   libXray/GetFreePortsRequest.class
+     1202  1980-00-00 00:00   libXray/GetFreePortsResponse.class
+     1473  1980-00-00 00:00   libXray/GetXrayStateResponse.class
+      630  1980-00-00 00:00   libXray/LibXray$proxyDialerController.class
+      690  1980-00-00 00:00   libXray/LibXray$proxyProcessFinder.class
+      945  1980-00-00 00:00   libXray/LibXray.class
+     1477  1980-00-00 00:00   libXray/LibXrayInvokeRequest.class
+     1620  1980-00-00 00:00   libXray/PingBatchItemRequest.class
+     1938  1980-00-00 00:00   libXray/PingBatchItemResponse.class
+     1670  1980-00-00 00:00   libXray/PingBatchRequest.class
+     1193  1980-00-00 00:00   libXray/PingBatchResponse.class
+      211  1980-00-00 00:00   libXray/ProcessFinder.class
+     1420  1980-00-00 00:00   libXray/RunXrayRequest.class
+     1423  1980-00-00 00:00   libXray/TestXrayRequest.class
+     1432  1980-00-00 00:00   libXray/XrayVersionResponse.class
+
+============================================================
+[9] ANDROID MANIFEST
+============================================================
+  [OK]   AndroidManifest.xml found
+--- VPN / service related lines ---
+4:    <uses-permission android:name="android.permission.INTERNET" />
+6:    <uses-permission
+7:        android:name="android.permission.FOREGROUND_SERVICE" />
+9:    <uses-permission
+10:        android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+12:    <uses-permission
+13:        android:name="android.permission.POST_NOTIFICATIONS" />
+23:            android:exported="true">
+32:        <service
+33:            android:name=".vpn.NaderVpnService"
+34:            android:permission="android.permission.BIND_VPN_SERVICE"
+35:            android:exported="false"
+36:            android:foregroundServiceType="specialUse">
+43:                <action android:name="android.net.VpnService" />
+46:        </service>
+
+============================================================
+[10] GRADLE CONFIG
+============================================================
+
+--- settings.gradle.kts ---
+
+--- build.gradle.kts ---
+2:    id("com.android.application") version "8.7.3" apply false
+3:    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+4:    id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+
+--- app/build.gradle.kts ---
+8:    namespace = "ir.iranajavidan.nader"
+9:    compileSdk = 35
+12:        applicationId = "ir.iranajavidan.nader"
+13:        minSdk = 26
+14:        targetSdk = 35
+15:        versionCode = 1
+16:        versionName = "1.0.0"
+30:        sourceCompatibility = JavaVersion.VERSION_17
+31:        targetCompatibility = JavaVersion.VERSION_17
+42:    implementation("androidx.core:core-ktx:1.15.0")
+44:    implementation("com.wireguard.android:tunnel:1.0.20260102")
+46:    implementation("androidx.activity:activity-compose:1.10.1")
+47:    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+48:    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+50:    implementation(platform("androidx.compose:compose-bom:2025.01.00"))
+51:    implementation("androidx.compose.ui:ui")
+52:    implementation("androidx.compose.ui:ui-tooling-preview")
+53:    implementation("androidx.compose.material3:material3")
+54:    debugImplementation("androidx.compose.ui:ui-tooling")
+56:    implementation(files("libs/libXray.aar"))
+
+--- gradle.properties ---
+
+============================================================
+[11] XRAY / VPN CODE REFERENCES
+============================================================
+--- Kotlin / Java references ---
+/data/data/com.termux/files/home/NaderVPN/app/src/main/AndroidManifest.xml:33:            android:name=".vpn.NaderVpnService"
+/data/data/com.termux/files/home/NaderVPN/app/src/main/AndroidManifest.xml:43:                <action android:name="android.net.VpnService" />
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:7:import android.net.VpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:25:import ir.iranajavidan.nader.vpn.NaderVpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:423:            VpnService.prepare(this)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:448:                NaderVpnService::class.java
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:452:                    NaderVpnService.ACTION_CONNECT
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:455:                    NaderVpnService.EXTRA_CONFIG,
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:488:                NaderVpnService::class.java
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:492:                    NaderVpnService.ACTION_DISCONNECT
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:7:import android.net.VpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:16:import libXray.LibXray
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:20:class NaderVpnService : VpnService() {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:42:    private var dialerController: XrayDialerController? = null
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:107:                    XrayDialerController(this@NaderVpnService)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:109:                LibXray.registerDialerController(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:117:                val xrayJson =
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:121:                    if (xrayJson.has("env")) {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:122:                        xrayJson.optJSONObject("env")
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:129:                    "xray.tun.fd",
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:133:                xrayJson.put("env", env)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:146:                                    "xrayJson",
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:147:                                    xrayJson.toString()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:152:                    LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:229:            LibXray.invoke(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:235:            LibXray.resetDNS()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:3:import android.net.VpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:4:import libXray.DialerController
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:6:class XrayDialerController(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:7:    private val vpnService: VpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:8:) : DialerController {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:3:import libXray.LibXray
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:11:            .put("method", "xrayVersion")
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:14:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:29:            .put("xrayJson", configJson)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:37:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:48:            .put("xrayJson", configJson)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:56:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:71:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:86:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:109:            LibXray.invoke(request.toString())
+
+============================================================
+[12] XRAY CALL SITES
+============================================================
+
+--- RunXray ---
+
+--- TestXray ---
+
+--- LibXray ---
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:16:import libXray.LibXray
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:109:                LibXray.registerDialerController(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:152:                    LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:229:            LibXray.invoke(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:235:            LibXray.resetDNS()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:3:import libXray.LibXray
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:14:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:37:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:56:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:71:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:86:            LibXray.invoke(request.toString())
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:109:            LibXray.invoke(request.toString())
+
+--- startXray ---
+
+--- stopXray ---
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:187:                stopXrayInternal()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:208:            stopXrayInternal()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:220:    private fun stopXrayInternal() {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:227:                    .put("method", "stopXray")
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:68:            .put("method", "stopXray")
+
+--- VpnService ---
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:7:import android.net.VpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:25:import ir.iranajavidan.nader.vpn.NaderVpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:423:            VpnService.prepare(this)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:448:                NaderVpnService::class.java
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:452:                    NaderVpnService.ACTION_CONNECT
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:455:                    NaderVpnService.EXTRA_CONFIG,
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:488:                NaderVpnService::class.java
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:492:                    NaderVpnService.ACTION_DISCONNECT
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:7:import android.net.VpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:20:class NaderVpnService : VpnService() {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:107:                    XrayDialerController(this@NaderVpnService)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:3:import android.net.VpnService
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:7:    private val vpnService: VpnService
+
+--- protect( ---
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayDialerController.kt:12:            vpnService.protect(fd.toInt())
+
+--- Builder( ---
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:90:                vpnInterface = Builder()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:294:                Notification.Builder(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:302:                Notification.Builder(this)
+
+============================================================
+[13] CONFIG REFERENCES
+============================================================
+
+--- config-related source lines ---
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:31:            "vpn_config_prefs",
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:37:            "config_name",
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:41:    fun config(): String? =
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:42:        prefs.getString("config_text", null)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:46:            .putString("config_name", name)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:47:            .putString("config_text", text)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:58:    private var configName =
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:81:    private val configPicker =
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:95:        configName.value = store.name()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:198:                                            "کانفیگ: ${configName.value}",
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:286:                                    configPicker.launch(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:290:                                            "application/json"
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:374:                                                "https://t.me/iranajavidan"
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:414:        val config = store.config()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:416:        if (config.isNullOrBlank()) {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:434:        val config = store.config()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:436:        if (config.isNullOrBlank()) {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:456:                    config
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/MainActivity.kt:541:            configName.value = name
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt:5: * tunneling engines. Replace these with properly licensed, maintained SDKs.
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt:7:abstract class UnconfiguredAdapter(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt:11:    override suspend fun connect(config: ServerConfig): Result<Unit> =
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt:12:        Result.failure(UnsupportedOperationException("$displayName engine is not configured"))
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt:18:class VmessAdapter : UnconfiguredAdapter("vmess", "V2Ray / VMess")
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt:19:class PsiphonAdapter : UnconfiguredAdapter("psiphon", "Psiphon")
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt:20:class CdnSniAdapter : UnconfiguredAdapter("cdn_sni", "CDN + SNI")
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/ProtocolAdapter.kt:11:    suspend fun connect(config: ServerConfig): Result<Unit>
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/ProtocolManager.kt:5: * The manager intentionally does not contain protocol-specific tunneling code.
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/ProtocolManager.kt:11:    suspend fun connect(config: ServerConfig): Result<Unit> {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/ProtocolManager.kt:13:            config.protocol == ProtocolType.AUTO || supports(it, config.protocol)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/ProtocolManager.kt:22:            val result = runCatching { adapter.connect(config) }.fold(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/ProtocolManager.kt:38:            ProtocolType.VMESS -> adapter.id == "vmess"
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:5:    fun detect(config: String): ProtocolType? {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:6:        val value = config.trim()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:9:            value.startsWith("vless://", ignoreCase = true) ->
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:12:            value.startsWith("vmess://", ignoreCase = true) ->
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:15:            value.startsWith("wireguard://", ignoreCase = true) ->
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:26:    fun parse(config: String): ProtocolConfig? {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:27:        val type = detect(config) ?: return null
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:31:            rawConfig = config.trim()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/storage/ConfigStore.kt:6:    private val prefs = context.getSharedPreferences("nader_config", Context.MODE_PRIVATE)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/storage/ConfigStore.kt:8:    fun save(name: String, config: String) {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/storage/ConfigStore.kt:9:        prefs.edit().putString("name", name).putString("config", config).apply()
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/storage/ConfigStore.kt:13:    fun config(): String? = prefs.getString("config", null)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/storage/ServerStore.kt:6:import org.json.JSONArray
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/storage/ServerStore.kt:7:import org.json.JSONObject
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:17:import org.json.JSONObject
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:30:            "wireguard_config"
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:53:                val config = intent.getStringExtra(EXTRA_CONFIG)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:55:                if (config.isNullOrBlank()) {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:58:                    connect(config)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:70:    private fun connect(configText: String) {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:118:                    JSONObject(configText)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/NaderVpnService.kt:129:                    "xray.tun.fd",
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:4:import com.wireguard.android.backend.Backend
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:5:import com.wireguard.android.backend.GoBackend
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:6:import com.wireguard.android.backend.Tunnel
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:7:import com.wireguard.config.Config
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:18:    private val tunnel = NaderTunnel(context)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:22:    fun connect(configText: String): Result<Unit> = runCatching {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:23:        val config = Config.parse(
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:24:            ByteArrayInputStream(configText.toByteArray(StandardCharsets.UTF_8))
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:26:        backend.setState(tunnel, Tunnel.State.UP, config)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/TunnelEngine.kt:32:        backend.setState(tunnel, Tunnel.State.DOWN, null)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:4:import org.json.JSONObject
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:26:    fun test(configJson: String): Result<Unit> = runCatching {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:29:            .put("xrayJson", configJson)
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:41:            response.optString("error", "Xray configuration is invalid")
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:45:    fun start(configJson: String): Result<Unit> = runCatching {
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/vpn/XrayEngine.kt:48:            .put("xrayJson", configJson)
+
+============================================================
+[14] APK DISCOVERY
+============================================================
+  [WARN] No APK found inside project
+
+============================================================
+[15] APK ANALYSIS TOOLS
+============================================================
+  [INFO] aapt -> not installed
+  [INFO] aapt2 -> not installed
+  [INFO] apktool -> not installed
+  [INFO] jadx -> not installed
+  [INFO] apksigner -> not installed
+  [INFO] zipalign -> not installed
+
+============================================================
+[16] APK PACKAGE INFO
+============================================================
+  [INFO] aapt unavailable or APK missing
+
+============================================================
+[17] APK NATIVE STRINGS
+============================================================
+
+============================================================
+[18] GRADLE SDK TEST
+============================================================
+  [OK]   gradlew exists
+
+--- Gradle projects ---
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Warning: Unable to set daemon's environment variables to match the client because: 
+  There is no native integration with this operating environment.
+  If the daemon was started with a significantly different environment from the client, and your build 
+  relies on environment variables, you may experience unexpected behavior.
+Daemon will be stopped at the end of the build 
+
+> Task :projects
+
+Projects:
+
+------------------------------------------------------------
+Root project 'NaderVPN'
+------------------------------------------------------------
+
+Location: /data/data/com.termux/files/home/NaderVPN
+
+Project hierarchy:
+
+Root project 'NaderVPN'
+\--- Project ':app'
+
+Project locations:
+
+project ':app' - /app
+
+To see a list of the tasks of a project, run gradle <project-path>:tasks
+For example, try running gradle :app:tasks
+
+[Incubating] Problems report is available at: file:///data/data/com.termux/files/home/NaderVPN/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 51s
+1 actionable task: 1 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
+
+--- SDK-related Gradle diagnostics ---
+WARNING: The following problems were found when resolving the SDK location:
+Where: sdk.dir property in local.properties file. Problem: Directory does not exist
+> SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in your project's local properties file at '/data/data/com.termux/files/home/NaderVPN/local.properties'.
+
+============================================================
+[19] BUILD CHECK
+============================================================
+Running assembleDebug...
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Warning: Unable to set daemon's environment variables to match the client because: 
+  There is no native integration with this operating environment.
+  If the daemon was started with a significantly different environment from the client, and your build 
+  relies on environment variables, you may experience unexpected behavior.
+Daemon will be stopped at the end of the build 
+WARNING: The following problems were found when resolving the SDK location:
+Where: sdk.dir property in local.properties file. Problem: Directory does not exist
+
+
+[Incubating] Problems report is available at: file:///data/data/com.termux/files/home/NaderVPN/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Could not determine the dependencies of task ':app:compileDebugJavaWithJavac'.
+> SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in your project's local properties file at '/data/data/com.termux/files/home/NaderVPN/local.properties'.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 43s
+
+Build exit code: 1
+  [FAIL] BUILD FAILED
+
+--- IMPORTANT BUILD ERRORS ---
+7:WARNING: The following problems were found when resolving the SDK location:
+8:Where: sdk.dir property in local.properties file. Problem: Directory does not exist
+13:FAILURE: Build failed with an exception.
+15:* What went wrong:
+16:Could not determine the dependencies of task ':app:compileDebugJavaWithJavac'.
+17:> SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in your project's local properties file at '/data/data/com.termux/files/home/NaderVPN/local.properties'.
+
+============================================================
+[20] GENERATED APK
+============================================================
+
+============================================================
+[21] LOGCAT CHECK
+============================================================
+  [INFO] adb not available in Termux
+  [INFO] If Android debugging is unavailable, this section cannot inspect device logcat.
+
+============================================================
+[22] PROJECT ERROR SEARCH
+============================================================
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/domain/PlaceholderAdapters.kt:12:        Result.failure(UnsupportedOperationException("$displayName engine is not configured"))
+/data/data/com.termux/files/home/NaderVPN/app/src/main/java/ir/iranajavidan/nader/protocol/ProtocolManager.kt:27:        val type = detect(config) ?: return null
+
+============================================================
+[23] GIT STATUS
+============================================================
+ M build/reports/problems/problems-report.html
+?? .diagnose-tmp/
+?? .gradle/9.7.1/executionHistory/
+?? analyze.py
+?? build-error.txt
+?? build.log
+?? diagnose-result.txt
+?? diagnose.sh
+?? fullcheck-result.txt
+?? fullcheck.py
+?? inspect-libxray.jar
+?? inspect-native/
+?? local.properties
+?? result.txt
+
+main
+
+============================================================
+[24] IMPORTANT FILE HASHES
+============================================================
+55e4bb909ac0d654972a3c6e5eab8d65bb12389a74d95093c1003b6647f2ce79  /data/data/com.termux/files/home/NaderVPN/libXray.aar
+3a102081253650ee57fec1fa596899f30b012e5911256d1d4f823b1a5a953f23  /data/data/com.termux/files/home/NaderVPN/libXray-sources.jar
+5f2188ab5affb8eb418c3881e14874d9cab2a0a438d1e25874151982b586b0af  /data/data/com.termux/files/home/NaderVPN/inspect-libxray.jar
+f7f48c6f479c6c2624de8809e3d1bfa91375150d8bb657c2ab7c336a7128ede4  /data/data/com.termux/files/home/NaderVPN/libxray-api.txt
+
+============================================================
+[25] FINAL DIAGNOSIS
+============================================================
+
+Android SDK               : MISSING
+libXray.aar               : OK
+Native ABI files          : FOUND
+Source JAR                : FOUND
+Android VpnService        : FOUND
+LibXray/Xray calls        : FOUND
+APK                       : MISSING
+Gradle build              : FAILED/UNKNOWN
+
+------------------------------------------------------------
+  [FAIL] PRIMARY PROBLEM: Android SDK is missing or not detected.
+
+============================================================
+Diagnostic complete.
+============================================================
+
+Full report:
+/data/data/com.termux/files/home/NaderVPN/diagnose-result.txt
+
+Temporary diagnostics:
+/data/data/com.termux/files/home/NaderVPN/.diagnose-tmp
+
