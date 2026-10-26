@@ -21,15 +21,15 @@ import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
 class NaderVpnService : VpnService() {
+
     companion object {
         const val ACTION_CONNECT = "ir.iranajavidan.nader.CONNECT"
         const val ACTION_DISCONNECT = "ir.iranajavidan.nader.DISCONNECT"
         const val EXTRA_CONFIG = "vpn_config"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
-        
-        // *** تغییر اساسی: این عدد باید 1 باشد ***
-        private const val API_VERSION = 1 
+        // *** نسخه صحیح API برای libXray ***
+        private const val API_VERSION = 1
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -55,6 +55,16 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
             try {
+                // ۰. بررسی نسخه libXray برای عیب‌یابی
+                try {
+                    val versionReq = JSONObject().put("apiVersion", API_VERSION).put("method", "xrayVersion")
+                    val versionRes = LibXray.invoke(versionReq.toString())
+                    Log.d("NaderVPN", "Xray Version: $versionRes")
+                } catch (e: Exception) {
+                    Log.w("NaderVPN", "Could not get Xray version", e)
+                }
+
+                // ۱. ساخت TUN
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
                     .setMtu(1500)
@@ -66,10 +76,17 @@ class NaderVpnService : VpnService() {
                     .establish()
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
+
+                // ۲. ثبت Dialer Controller
                 dialerController = XrayDialerController(this@NaderVpnService)
                 LibXray.registerDialerController(dialerController)
 
-                val xrayJson = try { JSONObject(configText) } catch (e: Exception) { throw Exception("فرمت JSON معتبر نیست") }
+                // ۳. آماده‌سازی کانفیگ Xray
+                val xrayJson = try {
+                    JSONObject(configText)
+                } catch (e: Exception) {
+                    throw Exception("فرمت JSON معتبر نیست")
+                }
                 
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
@@ -82,24 +99,28 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
+                // ۴. اجرای Xray با apiVersion = 1
                 val request = JSONObject()
-                    .put("apiVersion", API_VERSION) // استفاده از API_VERSION که الان 1 است
+                    .put("apiVersion", API_VERSION)
                     .put("method", "runXray")
                     .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
 
                 val responseText = LibXray.invoke(request.toString())
                 check(responseText.isNotBlank()) { "Empty response from libXray" }
+
                 val response = JSONObject(responseText)
-                
                 if (!response.optBoolean("success", false)) {
                     throw Exception("Xray Error: ${response.optString("error", "Unknown")}")
                 }
+
                 updateNotification("نادر متصل است")
 
             } catch (e: Exception) {
-                Log.e("NaderVPN", "خطا", e)
+                Log.e("NaderVPN", "خطا در اتصال", e)
                 running.set(false)
-                scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
+                scope.launch(Dispatchers.Main) {
+                    Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show()
+                }
                 updateNotification("اتصال ناموفق: ${e.message}")
                 stopXrayInternal()
                 closeVpn()
@@ -111,12 +132,22 @@ class NaderVpnService : VpnService() {
 
     private fun disconnect() {
         if (!running.compareAndSet(true, false)) return
-        scope.launch { stopXrayInternal(); closeVpn(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        scope.launch {
+            stopXrayInternal()
+            closeVpn()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
     }
 
     private fun stopXrayInternal() {
         runCatching {
-            LibXray.invoke(JSONObject().put("apiVersion", API_VERSION).put("method", "stopXray").toString())
+            LibXray.invoke(
+                JSONObject()
+                    .put("apiVersion", API_VERSION)
+                    .put("method", "stopXray")
+                    .toString()
+            )
         }
         runCatching { LibXray.resetDNS() }
     }
@@ -140,17 +171,34 @@ class NaderVpnService : VpnService() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Nader VPN", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Nader VPN",
+                NotificationManager.IMPORTANCE_LOW
+            )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
     }
 
     private fun notification(text: String): Notification {
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else { @Suppress("DEPRECATION") Notification.Builder(this) }
-        return builder.setContentTitle("نادر VPN").setContentText(text).setOngoing(true).setSmallIcon(android.R.drawable.stat_sys_warning).build()
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setContentTitle("نادر VPN")
+            .setContentText(text)
+            .setOngoing(true)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .build()
     }
 
     private fun updateNotification(text: String) {
-        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(text))
+        getSystemService(NotificationManager::class.java)?.notify(
+            NOTIFICATION_ID,
+            notification(text)
+        )
     }
 }
