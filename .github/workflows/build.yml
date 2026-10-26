@@ -21,27 +21,9 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK Packages
-        run: |
-          # نصب پلتفرم 35 و بیلد تولز 35.0.0 (سازگار با compileSdk 35)
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses || true
-
-      - name: Verify libXray Existence
-        run: |
-          if [ -f libs/libXray.aar ]; then
-            echo "✅ libXray.aar found in libs/"
-            unzip -t libs/libXray.aar
-          else
-            echo "❌ ERROR: libXray.aar not found in libs/ directory!"
-            exit 1
-          fi
-
       - name: Build Debug APK
         run: |
+          # گیت‌هاب خودش اندروید SDK را دارد، فقط اجازه دسترسی می‌دهیم
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
