@@ -80,7 +80,6 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** تغییر اصلی: استفاده از API_VERSION 3 ***
                 val request = JSONObject()
                     .put("apiVersion", API_VERSION)
                     .put("method", "runXray")
@@ -114,7 +113,6 @@ class NaderVpnService : VpnService() {
 
     private fun stopXrayInternal() {
         runCatching {
-            // *** تغییر اصلی: استفاده از API_VERSION 3 برای توقف ***
             LibXray.invoke(JSONObject().put("apiVersion", API_VERSION).put("method", "stopXray").toString())
         }
         runCatching { LibXray.resetDNS() }
