@@ -1,6 +1,8 @@
 package ir.iranajavidan.nader
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -10,6 +12,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -19,9 +27,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -40,16 +53,20 @@ class ConfigStore(private val context: Context) {
 class MainActivity : ComponentActivity() {
     private lateinit var store: ConfigStore
     private var isConnected = mutableStateOf(false)
+    private var isConnecting = mutableStateOf(false)
     private var statusText = mutableStateOf("برای اتصال لمس کنید")
     private var configName = mutableStateOf("هیچ کانفیگی وارد نشده")
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) connect()
-        else statusText.value = "مجوز VPN صادر نشد"
+        else {
+            isConnecting.value = false
+            statusText.value = "مجوز VPN صادر نشد"
+        }
     }
 
     private val configPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { importConfig(it) }
+        uri?.let { importConfigFromUri(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,22 +75,51 @@ class MainActivity : ComponentActivity() {
         configName.value = store.name()
 
         setContent {
+            val snackbarHostState = remember { SnackbarHostState() }
+            val scope = rememberCoroutineScope()
+
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
-                    MainScreen(
-                        isConnected = isConnected.value,
-                        statusText = statusText.value,
-                        configName = configName.value,
-                        onToggleConnection = {
-                            if (isConnected.value) disconnect() else requestConnect()
-                        },
-                        onPickConfig = {
-                            configPicker.launch(arrayOf("*/*", "text/plain", "application/json"))
-                        },
-                        onOpenChannel = {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
-                        }
-                    )
+                    Scaffold(
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        containerColor = Color(0xFF0A0A0E)
+                    ) { paddingValues ->
+                        MainScreen(
+                            modifier = Modifier.padding(paddingValues),
+                            isConnected = isConnected.value,
+                            isConnecting = isConnecting.value,
+                            statusText = statusText.value,
+                            configName = configName.value,
+                            onToggleConnection = {
+                                if (isConnected.value) disconnect() else requestConnect()
+                            },
+                            onPickConfig = {
+                                configPicker.launch(arrayOf("*/*", "text/plain", "application/json"))
+                            },
+                            onPasteConfig = {
+                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = clipboard.primaryClip
+                                if (clip != null && clip.itemCount > 0) {
+                                    val text = clip.getItemAt(0).text.toString()
+                                    if (text.isNotBlank()) {
+                                        store.save("کانفیگ کلیپ‌بورد", text)
+                                        configName.value = "کانفیگ کلیپ‌بورد"
+                                        scope.launch { snackbarHostState.showSnackbar("کانفیگ با موفقیت از کلیپ‌بورد خوانده شد") }
+                                    } else {
+                                        scope.launch { snackbarHostState.showSnackbar("کلیپ‌بورد خالی است") }
+                                    }
+                                } else {
+                                    scope.launch { snackbarHostState.showSnackbar("چیزی در کلیپ‌بورد یافت نشد") }
+                                }
+                            },
+                            onOpenChannel = {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
+                            },
+                            onShowMessage = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -84,12 +130,16 @@ class MainActivity : ComponentActivity() {
             statusText.value = "ابتدا یک کانفیگ وارد کنید"
             return
         }
+        isConnecting.value = true
+        statusText.value = "در حال اتصال..."
+        
         val intent = VpnService.prepare(this)
         if (intent != null) vpnPermission.launch(intent) else connect()
     }
 
     private fun connect() {
         if (store.config().isNullOrBlank()) {
+            isConnecting.value = false
             statusText.value = "ابتدا یک کانفیگ وارد کنید"
             return
         }
@@ -99,21 +149,24 @@ class MainActivity : ComponentActivity() {
             putExtra(NaderVpnService.EXTRA_CONFIG, store.config())
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+        
+        // در نسخه واقعی، این وضعیت باید از سرویس خوانده شود
         isConnected.value = true
+        isConnecting.value = false
         statusText.value = "متصل"
     }
 
     private fun disconnect() {
         statusText.value = "در حال قطع..."
+        isConnected.value = false
         val intent = Intent(this, NaderVpnService::class.java).apply {
             action = NaderVpnService.ACTION_DISCONNECT
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startService(intent) else startService(intent)
-        isConnected.value = false
         statusText.value = "برای اتصال لمس کنید"
     }
 
-    private fun importConfig(uri: Uri) {
+    private fun importConfigFromUri(uri: Uri) {
         try {
             val text = contentResolver.openInputStream(uri)?.bufferedReader().use { it?.readText() }
             if (text.isNullOrBlank()) {
@@ -132,104 +185,152 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MainScreen(
+    modifier: Modifier = Modifier,
     isConnected: Boolean,
+    isConnecting: Boolean,
     statusText: String,
     configName: String,
     onToggleConnection: () -> Unit,
     onPickConfig: () -> Unit,
-    onOpenChannel: () -> Unit
+    onPasteConfig: () -> Unit,
+    onOpenChannel: () -> Unit,
+    onShowMessage: (String) -> Unit
 ) {
-    val bgColor = Color(0xFF0F0F13)
-    val cardBg = Color(0xFF1E1E24)
-    val accentTeal = Color(0xFF03DAC6)
+    val bgColorStart = Color(0xFF14141A)
+    val bgColorEnd = Color(0xFF0A0A0E)
+    val cardBg = Color(0xFF1E1E26)
+    val accentTeal = Color(0xFF00E5FF) // رنگ فیروزه‌ای درخشان
+
+    // انیمیشن برای دکمه دایره‌ای
+    val infiniteTransition = rememberInfiniteTransition()
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (isConnecting) 1.1f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800),
+            repeatMode = RepeatMode.Reverse
+        )
+    )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(Brush.verticalGradient(listOf(bgColorStart, bgColorEnd)))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(20.dp),
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(30.dp))
             
             Text(
                 text = "نادِر",
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Black,
+                fontSize = 42.sp,
+                fontWeight = FontWeight.ExtraBold,
                 color = Color.White
             )
             Text(
                 text = "برای آزادی",
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 color = Color(0xFFFFBCC0),
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 2.sp
             )
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(50.dp))
 
-            // دکمه دایره‌ای مرکزی (بدون آیکون)
+            // دکمه اتصال مرکزی
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(200.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, if (isConnected) accentTeal else Color.Gray, CircleShape)
-                    .background(if (isConnected) accentTeal.copy(alpha = 0.1f) else Color.Transparent)
+                    .size(220.dp)
+                    .scale(scale)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "🔒",
-                        fontSize = 48.sp,
-                        color = if (isConnected) accentTeal else Color.Gray
+                // هاله درخشان پشت دکمه
+                if (isConnecting || isConnected) {
+                    Box(
+                        modifier = Modifier
+                            .size(220.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent)
+                                )
+                            )
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = statusText,
-                        color = if (isConnected) accentTeal else Color.LightGray,
-                        fontSize = 14.sp
-                    )
+                }
+                
+                // بدنه دکمه
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(160.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF1C1C24))
+                        .border(
+                            width = 3.dp,
+                            brush = Brush.linearGradient(
+                                colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) 
+                                         else listOf(Color(0xFF333333), Color(0xFF555555))
+                            ),
+                            shape = CircleShape
+                        )
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = if (isConnected) "🔓" else "🔒",
+                            fontSize = 45.sp,
+                            modifier = Modifier.alpha(if (isConnecting) 0.5f else 1f)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = statusText,
+                            color = if (isConnected) accentTeal else Color.LightGray,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(40.dp))
 
+            // دکمه اتصال/قطع
             Button(
                 onClick = onToggleConnection,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .height(60.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isConnected) Color(0xFFCF6679) else accentTeal
                 )
             ) {
                 Text(
-                    text = if (isConnected) "قطع اتصال" else "اتصال",
+                    text = if (isConnecting) "لطفا صبر کنید..." else if (isConnected) "قطع اتصال" else "اتصال",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.Black
                 )
             }
 
-            Spacer(modifier = Modifier.height(30.dp))
+            Spacer(modifier = Modifier.height(25.dp))
 
-            // کارت‌های آمار
+            // کارت‌های آمار (سرعت، آپلود، دانلود)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                StatCard(title = "دانلود", value = "0 B", color = accentTeal, modifier = Modifier.weight(1f))
-                StatCard(title = "آپلود", value = "0 B", color = Color(0xFF9C27B0), modifier = Modifier.weight(1f))
-                StatCard(title = "سرعت", value = "0 B/s", color = Color(0xFFFFD700), modifier = Modifier.weight(1f))
+                StatCard(title = "دانلود", value = "0.0", unit = "MB", color = accentTeal, modifier = Modifier.weight(1f))
+                StatCard(title = "آپلود", value = "0.0", unit = "MB", color = Color(0xFFE040FB), modifier = Modifier.weight(1f))
+                StatCard(title = "پینگ", value = "0", unit = "ms", color = Color(0xFFFFCA28), modifier = Modifier.weight(1f))
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(25.dp))
 
-            // نمایش کانفیگ فعلی
+            // کادر نمایش کانفیگ فعلی
             Card(
                 colors = CardDefaults.cardColors(containerColor = cardBg),
                 shape = RoundedCornerShape(16.dp),
@@ -239,55 +340,81 @@ fun MainScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("کانفیگ فعلی:", color = Color.LightGray, fontSize = 12.sp)
+                    Text("کانفیگ:", color = Color.Gray, fontSize = 13.sp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(configName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = configName, 
+                        color = Color.White, 
+                        fontSize = 13.sp, 
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(15.dp))
 
-            // دکمه‌های ورود کانفیگ و کانال
-            OutlinedButton(
-                onClick = onPickConfig,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+            // دکمه‌های ورود کانفیگ
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("ورود کانفیگ / لینک ساب")
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            
-            TextButton(onClick = onOpenChannel) {
-                Text("ورود به کانال ایران جاویدان", color = Color(0xFF64B5F6))
+                OutlinedButton(
+                    onClick = onPasteConfig,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)
+                ) {
+                    Text("از کلیپ‌بورد", fontSize = 13.sp)
+                }
+                
+                OutlinedButton(
+                    onClick = onPickConfig,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)
+                ) {
+                    Text("از فایل", fontSize = 13.sp)
+                }
             }
             
             Spacer(modifier = Modifier.weight(1f))
             
-            Text("نسخه جامع و آزاد - حماسی نادر", fontSize = 11.sp, color = Color.Gray)
-            Spacer(modifier = Modifier.height(10.dp))
+            TextButton(onClick = onOpenChannel) {
+                Text("ورود به کانال ایران جاویدان", color = Color(0xFF64B5F6), fontSize = 13.sp)
+            }
+            
+            Text("نسخه جامع و آزاد - حماسی نادر", fontSize = 10.sp, color = Color.DarkGray)
+            Spacer(modifier = Modifier.height(15.dp))
         }
     }
 }
 
 @Composable
-fun StatCard(title: String, value: String, color: Color, modifier: Modifier = Modifier) {
+fun StatCard(title: String, value: String, unit: String, color: Color, modifier: Modifier = Modifier) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E24)),
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.height(80.dp)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)),
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.height(85.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(title, fontSize = 12.sp, color = Color.Gray)
+            Text(title, fontSize = 11.sp, color = Color.Gray)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color)
+                Spacer(modifier = Modifier.width(2.dp))
+                Text(unit, fontSize = 10.sp, color = color, modifier = Modifier.padding(bottom = 2.dp))
+            }
         }
     }
 }
