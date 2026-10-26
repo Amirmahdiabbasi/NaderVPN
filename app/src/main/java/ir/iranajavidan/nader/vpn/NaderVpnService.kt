@@ -79,36 +79,34 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** تست هوشمند نسخه‌های مختلف API ***
-                var isSuccess = false
-                var lastError = "Unknown"
-                val versionsToTry = listOf(3, 1, 2, 4) // لیست نسخه‌ها
+                // *** تست هوشمند نسخه‌های API ***
+                var isConnected = false
+                var lastError = "ناشناخته"
+                val versions = listOf(1, 2, 3, 4) // تست نسخه ۱ تا ۴
 
-                for (version in versionsToTry) {
+                for (v in versions) {
                     try {
-                        val request = JSONObject()
-                            .put("apiVersion", version)
+                        val req = JSONObject().put("apiVersion", v)
                             .put("method", "runXray")
                             .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
-
-                        val responseText = LibXray.invoke(request.toString())
-                        if (responseText.isNotBlank()) {
-                            val response = JSONObject(responseText)
-                            if (response.optBoolean("success", false)) {
-                                isSuccess = true
-                                Log.d("NaderVPN", "Connected successfully with apiVersion: $version")
+                        
+                        val res = LibXray.invoke(req.toString())
+                        if (res.isNotBlank()) {
+                            val obj = JSONObject(res)
+                            if (obj.optBoolean("success", false)) {
+                                isConnected = true
                                 break // اگر وصل شد، از حلقه خارج شو
                             } else {
-                                lastError = response.optString("error", "Unknown error on v$version")
+                                lastError = obj.optString("error", "خطای نامشخص در نسخه $v")
                             }
                         }
                     } catch (e: Exception) {
-                        lastError = e.message ?: "Exception on v$version"
+                        lastError = "خطا در نسخه $v: ${e.message}"
                     }
                 }
 
-                if (!isSuccess) {
-                    throw Exception("خطای هسته: $lastError")
+                if (!isConnected) {
+                    throw Exception("هیچ نسخه‌ای کار نکرد. آخرین خطا: $lastError")
                 }
 
                 updateNotification("نادر متصل است")
@@ -118,7 +116,11 @@ class NaderVpnService : VpnService() {
                 running.set(false)
                 scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
                 updateNotification("اتصال ناموفق: ${e.message}")
-                stopXrayInternal()
+                
+                // تلاش برای توقف در صورت خطا
+                runCatching { LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) }
+                runCatching { LibXray.resetDNS() }
+                
                 closeVpn()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -129,9 +131,11 @@ class NaderVpnService : VpnService() {
     private fun disconnect() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
-            runCatching { LibXray.invoke(JSONObject().put("apiVersion", 3).put("method", "stopXray").toString()) }
+            runCatching { LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) }
             runCatching { LibXray.resetDNS() }
-            closeVpn(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() 
+            closeVpn() 
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf() 
         }
     }
 
