@@ -28,8 +28,8 @@ class NaderVpnService : VpnService() {
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
         
-        // مطابق با نسخه کتابخانه شما
-        private const val API_VERSION = 1 
+        // *** مقدار صحیح طبق مستندات رسمی libXray ***
+        private const val API_VERSION = 3 
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
