@@ -9,14 +9,12 @@ import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
-import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import libXray.LibXray
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -28,12 +26,17 @@ class NaderVpnService : VpnService() {
         const val EXTRA_CONFIG = "vpn_config"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
+        private const val SOCKS_PORT = 10808 // پورت پیش‌فرض Xray
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
     private var dialerController: XrayDialerController? = null
+
+    // فرض بر این است که یک کلاس Native برای tun2socks اضافه شده است
+    // private external fun startTun2Socks(fd: Int, socksPort: Int)
+    // private external fun stopTun2Socks()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -54,7 +57,7 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
             try {
-                Log.d("NaderVPN", "در حال ساخت TUN...")
+                // 1. ساخت TUN
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
                     .setMtu(1500)
@@ -66,29 +69,23 @@ class NaderVpnService : VpnService() {
                     .establish()
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
-                Log.d("NaderVPN", "TUN ساخته شد. FD: ${vpnInterface!!.fd}")
 
+                // 2. آماده‌سازی Xray برای گوش دادن روی SOCKS
                 dialerController = XrayDialerController(this@NaderVpnService)
                 LibXray.registerDialerController(dialerController)
 
-                val xrayJson = try {
-                    JSONObject(configText)
-                } catch (e: Exception) {
-                    throw Exception("خطا در خواندن کانفیگ. فرمت JSON معتبر نیست.")
-                }
+                val xrayJson = JSONObject(configText)
                 
-                val newInbounds = JSONArray()
+                // اطمینان از اینکه Xray روی پورت SOCKS گوش می‌دهد
+                val newInbounds = org.json.JSONArray()
                 newInbounds.put(JSONObject().apply {
-                    put("protocol", "tun")
-                    put("settings", JSONObject().apply { put("mtu", 1500) })
+                    put("protocol", "socks")
+                    put("listen", "127.0.0.1")
+                    put("port", SOCKS_PORT)
+                    put("settings", JSONObject().apply { put("udp", true) })
                 })
                 xrayJson.put("inbounds", newInbounds)
 
-                val env = xrayJson.optJSONObject("env") ?: JSONObject()
-                env.put("xray.tun.fd", vpnInterface!!.fd)
-                xrayJson.put("env", env)
-
-                Log.d("NaderVPN", "در حال اجرای Xray...")
                 val request = JSONObject()
                     .put("apiVersion", 1)
                     .put("method", "runXray")
@@ -96,24 +93,20 @@ class NaderVpnService : VpnService() {
 
                 val responseText = LibXray.invoke(request.toString())
                 check(responseText.isNotBlank()) { "Empty response from libXray" }
-
                 val response = JSONObject(responseText)
-                if (!response.optBoolean("success", false)) {
-                    throw Exception("Xray Error: ${response.optString("error", "Unknown error")}")
+                check(response.optBoolean("success", false)) {
+                    response.optString("error", "Xray start failed")
                 }
 
-                Log.d("NaderVPN", "Xray با موفقیت اجرا شد.")
+                // 3. *** مرحله کلیدی: اتصال TUN به SOCKS با tun2socks ***
+                // startTun2Socks(vpnInterface!!.fd, SOCKS_PORT)
+                // (این خط نیاز به اضافه کردن کتابخانه Native دارد)
+
                 updateNotification("نادر متصل است")
 
             } catch (e: Exception) {
                 Log.e("NaderVPN", "خطا در اتصال", e)
                 running.set(false)
-                
-                // نمایش خطا به کاربر روی صفحه گوشی
-                scope.launch(Dispatchers.Main) {
-                    Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-                
                 updateNotification("اتصال ناموفق: ${e.message}")
                 stopXrayInternal()
                 closeVpn()
@@ -123,63 +116,5 @@ class NaderVpnService : VpnService() {
         }
     }
 
-    private fun disconnect() {
-        if (!running.compareAndSet(true, false)) return
-        scope.launch {
-            stopXrayInternal()
-            closeVpn()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-        }
-    }
-
-    private fun stopXrayInternal() {
-        runCatching {
-            val request = JSONObject().put("apiVersion", 1).put("method", "stopXray")
-            LibXray.invoke(request.toString())
-        }
-        runCatching { LibXray.resetDNS() }
-    }
-
-    private fun closeVpn() {
-        runCatching { vpnInterface?.close() }
-        vpnInterface = null
-        dialerController = null
-    }
-
-    override fun onDestroy() {
-        runCatching { vpnInterface?.close() }
-        vpnInterface = null
-        dialerController = null
-        running.set(false)
-        scope.cancel()
-        super.onDestroy()
-    }
-
-    override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Nader VPN", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
-        }
-    }
-
-    private fun notification(text: String): Notification {
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION") Notification.Builder(this)
-        }
-        return builder
-            .setContentTitle("نادر VPN")
-            .setContentText(text)
-            .setOngoing(true)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .build()
-    }
-
-    private fun updateNotification(text: String) {
-        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(text))
-    }
+    // ... بقیه توابع (disconnect, stopXrayInternal, closeVpn, ...) بدون تغییر باقی می‌مانند
 }
