@@ -8,16 +8,14 @@ import org.json.JSONObject
 object ConfigParser {
     fun parseLinkToJson(link: String): String? {
         return try {
+            val t = link.trim()
             when {
-                link.startsWith("vless://") -> parseVless(link)
-                link.startsWith("vmess://") -> parseVmess(link)
-                link.startsWith("trojan://") -> parseTrojan(link)
-                link.startsWith("{") -> link
+                t.startsWith("vless://") -> parseVless(t)
+                t.startsWith("vmess://") -> parseVmess(t)
+                t.startsWith("{") -> t
                 else -> null
             }
-        } catch (e: Exception) {
-            null
-        }
+        } catch (e: Exception) { null }
     }
 
     private fun parseVless(link: String): String {
@@ -25,70 +23,42 @@ object ConfigParser {
         val uuid = uri.userInfo ?: ""
         val host = uri.host ?: ""
         val port = if (uri.port != -1) uri.port else 443
-        val params = uri.queryParameterNames.associateWith { uri.getQueryParameter(it) }
-
-        val network = params["type"] ?: "tcp"
-        val security = params["security"] ?: "none"
-        val sni = params["sni"] ?: host
-        val fp = params["fp"] ?: "chrome"
-        val pbk = params["pbk"] ?: ""
-        val sid = params["sid"] ?: ""
-        val flow = params["flow"] ?: ""
-
+        val q = uri.queryParameterNames.associateWith { uri.getQueryParameter(it) }
+        
         val user = JSONObject().put("id", uuid).put("encryption", "none")
-        if (flow.isNotEmpty()) user.put("flow", flow)
-
+        if (q["flow"] != null) user.put("flow", q["flow"])
+        
         val vnext = JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
-        val streamSettings = JSONObject().put("network", network).put("security", security)
-
-        if (security == "reality") {
-            streamSettings.put("realitySettings", JSONObject()
-                .put("serverName", sni).put("fingerprint", fp).put("publicKey", pbk).put("shortId", sid))
-        } else if (security == "tls") {
-            streamSettings.put("tlsSettings", JSONObject().put("serverName", sni).put("allowInsecure", false))
+        val stream = JSONObject().put("network", q["type"] ?: "tcp").put("security", q["security"] ?: "none")
+        
+        if (q["security"] == "reality") {
+            stream.put("realitySettings", JSONObject().put("serverName", q["sni"] ?: "").put("fingerprint", q["fp"] ?: "chrome").put("publicKey", q["pbk"] ?: "").put("shortId", q["sid"] ?: ""))
+        } else if (q["security"] == "tls") {
+            stream.put("tlsSettings", JSONObject().put("serverName", q["sni"] ?: ""))
         }
+        if (q["type"] == "ws") stream.put("wsSettings", JSONObject().put("path", q["path"] ?: "/").put("headers", JSONObject().put("Host", q["host"] ?: "")))
+        if (q["type"] == "grpc") stream.put("grpcSettings", JSONObject().put("serviceName", q["serviceName"] ?: ""))
 
-        return JSONObject().put("outbounds", JSONArray().put(JSONObject()
-            .put("protocol", "vless")
-            .put("settings", JSONObject().put("vnext", JSONArray().put(vnext)))
-            .put("streamSettings", streamSettings)
-        )).toString()
+        return JSONObject()
+            .put("log", JSONObject().put("loglevel", "warning"))
+            .put("outbounds", JSONArray().put(JSONObject().put("protocol", "vless").put("settings", JSONObject().put("vnext", JSONArray().put(vnext))).put("streamSettings", stream)))
+            .toString()
     }
 
     private fun parseVmess(link: String): String {
-        val base64Str = link.substringAfter("vmess://").substringBefore("#")
-        val decodedBytes = Base64.decode(base64Str, Base64.DEFAULT)
-        val decoded = String(decodedBytes)
-        val json = JSONObject(decoded)
+        var b = link.substringAfter("vmess://").substringBefore("#")
+        while (b.length % 4 != 0) b += "="
+        val j = JSONObject(String(Base64.decode(b, Base64.DEFAULT)))
 
-        val host = json.optString("add")
-        val port = json.optInt("port")
-        val uuid = json.optString("id")
-        val network = json.optString("net", "tcp")
-        val tls = if (json.optString("tls") == "tls") "tls" else "none"
-
-        val user = JSONObject().put("id", uuid).put("alterId", 0).put("security", "auto")
-        val vnext = JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
-
-        return JSONObject().put("outbounds", JSONArray().put(JSONObject()
-            .put("protocol", "vmess")
-            .put("settings", JSONObject().put("vnext", JSONArray().put(vnext)))
-            .put("streamSettings", JSONObject().put("network", network).put("security", tls))
-        )).toString()
-    }
-
-    private fun parseTrojan(link: String): String {
-        val uri = Uri.parse(link)
-        val password = uri.userInfo ?: ""
-        val host = uri.host ?: ""
-        val port = if (uri.port != -1) uri.port else 443
+        val user = JSONObject().put("id", j.optString("id")).put("alterId", 0).put("security", "auto")
+        val vnext = JSONObject().put("address", j.optString("add")).put("port", j.optInt("port", 443)).put("users", JSONArray().put(user))
+        val stream = JSONObject().put("network", j.optString("net", "tcp")).put("security", if (j.optString("tls") == "tls") "tls" else "none")
         
-        val server = JSONObject().put("address", host).put("port", port).put("password", password)
+        if (j.optString("net") == "ws") stream.put("wsSettings", JSONObject().put("path", j.optString("path", "/")).put("headers", JSONObject().put("Host", j.optString("host", ""))))
 
-        return JSONObject().put("outbounds", JSONArray().put(JSONObject()
-            .put("protocol", "trojan")
-            .put("settings", JSONObject().put("servers", JSONArray().put(server)))
-            .put("streamSettings", JSONObject().put("security", "tls"))
-        )).toString()
+        return JSONObject()
+            .put("log", JSONObject().put("loglevel", "warning"))
+            .put("outbounds", JSONArray().put(JSONObject().put("protocol", "vmess").put("settings", JSONObject().put("vnext", JSONArray().put(vnext))).put("streamSettings", stream)))
+            .toString()
     }
 }

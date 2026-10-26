@@ -60,10 +60,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val configPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { importConfigFromUri(it) }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = ConfigStore(this)
@@ -88,9 +84,6 @@ class MainActivity : ComponentActivity() {
                             onToggleConnection = {
                                 if (isConnected.value) disconnect() else requestConnect()
                             },
-                            onPickConfig = {
-                                configPicker.launch(arrayOf("*/*", "text/plain", "application/json"))
-                            },
                             onPasteConfig = {
                                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 val clip = clipboard.primaryClip
@@ -99,19 +92,15 @@ class MainActivity : ComponentActivity() {
                                     if (rawText.isNotBlank()) {
                                         val jsonConfig = ConfigParser.parseLinkToJson(rawText)
                                         if (jsonConfig != null) {
-                                            store.save("لینک کلیپ‌بورد", jsonConfig)
-                                            configName.value = "لینک کلیپ‌بورد"
-                                            scope.launch { snackbarHostState.showSnackbar("لینک با موفقیت پردازش شد") }
-                                        } else {
-                                            store.save("کانفیگ کلیپ‌بورد", rawText)
+                                            store.save("کانفیگ کلیپ‌بورد", jsonConfig)
                                             configName.value = "کانفیگ کلیپ‌بورد"
-                                            scope.launch { snackbarHostState.showSnackbar("متن خام ذخیره شد") }
+                                            scope.launch { snackbarHostState.showSnackbar("کانفیگ با موفقیت پردازش شد") }
+                                        } else {
+                                            scope.launch { snackbarHostState.showSnackbar("فرمت لینک نامعتبر است! (فقط VLESS و VMess)") }
                                         }
                                     } else {
                                         scope.launch { snackbarHostState.showSnackbar("کلیپ‌بورد خالی است") }
                                     }
-                                } else {
-                                    scope.launch { snackbarHostState.showSnackbar("چیزی در کلیپ‌بورد یافت نشد") }
                                 }
                             },
                             onOpenChannel = {
@@ -131,7 +120,7 @@ class MainActivity : ComponentActivity() {
         }
         isConnecting.value = true
         statusText.value = "در حال اتصال..."
-        
+
         val intent = VpnService.prepare(this)
         if (intent != null) vpnPermission.launch(intent) else connect()
     }
@@ -148,7 +137,7 @@ class MainActivity : ComponentActivity() {
             putExtra(NaderVpnService.EXTRA_CONFIG, store.config())
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-        
+
         isConnected.value = true
         isConnecting.value = false
         statusText.value = "متصل"
@@ -163,24 +152,6 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startService(intent) else startService(intent)
         statusText.value = "برای اتصال لمس کنید"
     }
-
-    private fun importConfigFromUri(uri: Uri) {
-        try {
-            val text = contentResolver.openInputStream(uri)?.bufferedReader().use { it?.readText() }
-            if (text.isNullOrBlank()) {
-                statusText.value = "فایل خالی است"
-                return
-            }
-            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "کانفیگ"
-            val jsonConfig = ConfigParser.parseLinkToJson(text.trim()) ?: text
-            
-            store.save(name, jsonConfig)
-            configName.value = name
-            statusText.value = "کانفیگ وارد شد"
-        } catch (_: Exception) {
-            statusText.value = "خواندن فایل ناموفق بود"
-        }
-    }
 }
 
 @Composable
@@ -191,7 +162,6 @@ fun MainScreen(
     statusText: String,
     configName: String,
     onToggleConnection: () -> Unit,
-    onPickConfig: () -> Unit,
     onPasteConfig: () -> Unit,
     onOpenChannel: () -> Unit
 ) {
@@ -261,15 +231,15 @@ fun MainScreen(
             }
 
             Spacer(modifier = Modifier.height(15.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onPasteConfig, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = BorderStroke(1.dp, Color.DarkGray)) {
-                    Text("از کلیپ‌بورد", fontSize = 13.sp)
-                }
-                OutlinedButton(onClick = onPickConfig, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = BorderStroke(1.dp, Color.DarkGray)) {
-                    Text("از فایل", fontSize = 13.sp)
-                }
+            Button(
+                onClick = onPasteConfig,
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
+            ) {
+                Text("ورود کانفیگ از کلیپ‌بورد (VLESS/VMess)", color = Color.White, fontSize = 14.sp)
             }
-            
+
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onOpenChannel) { Text("ورود به کانال ایران جاویدان", color = Color(0xFF64B5F6), fontSize = 13.sp) }
             Text("نسخه جامع و آزاد - حماسی نادر", fontSize = 10.sp, color = Color.DarkGray)
