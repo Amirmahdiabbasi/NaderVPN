@@ -32,6 +32,7 @@ class NaderVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
+    private var dialerController: XrayDialerController? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -63,8 +64,12 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
+                dialerController = XrayDialerController(this@NaderVpnService)
+                LibXray.registerDialerController(dialerController)
+
                 val xrayJson = try { JSONObject(configText) } catch (e: Exception) { throw Exception("فرمت JSON معتبر نیست") }
                 
+                // تزریق TUN FD
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
@@ -76,41 +81,23 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                val payload = JSONObject()
-                    .put("xrayJson", xrayJson.toString())
-                    .put("datDir", filesDir.absolutePath)
+                // استفاده از نسخه دقیق API خود کتابخانه
+                val apiVersion = LibXray.LibXrayAPIVersion
+                Log.d("NaderVPN", "Using API Version: $apiVersion")
 
-                // *** تست نسخه‌های رشته‌ای (String) ***
-                val versionsToTry = listOf<Any>(1, 3, "1", "2", "3", "4", "v1", "v2", "v3", "v4", "1.0", "3.0")
-                var isConnected = false
-                var lastError = ""
+                val payload = JSONObject().put("xrayJson", xrayJson.toString())
 
-                for (version in versionsToTry) {
-                    try {
-                        val request = JSONObject()
-                            .put("apiVersion", version)
-                            .put("method", "runXray")
-                            .put("payload", payload)
+                val request = JSONObject()
+                    .put("apiVersion", apiVersion)
+                    .put("method", "runXray")
+                    .put("payload", payload)
 
-                        val responseText = LibXray.invoke(request.toString())
-                        val response = JSONObject(responseText)
-                        
-                        if (response.optBoolean("success", false)) {
-                            isConnected = true
-                            Log.d("NaderVPN", "Connected with apiVersion: $version")
-                            break
-                        } else {
-                            lastError = response.optString("error", "Unknown on $version")
-                        }
-                    } catch (e: Exception) {
-                        lastError = e.message ?: "Exception on $version"
-                    }
+                val responseText = LibXray.invoke(request.toString())
+                val response = JSONObject(responseText)
+                
+                if (!response.optBoolean("success", false)) {
+                    throw Exception("Xray Error: ${response.optString("error", "Unknown")}")
                 }
-
-                if (!isConnected) {
-                    throw Exception("هیچ نسخه‌ای کار نکرد. آخرین خطا: $lastError")
-                }
-
                 updateNotification("نادر متصل است")
 
             } catch (e: Exception) {
@@ -128,7 +115,10 @@ class NaderVpnService : VpnService() {
     private fun disconnect() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
-            runCatching { LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) }
+            runCatching { 
+                LibXray.invoke(JSONObject().put("apiVersion", LibXray.LibXrayAPIVersion).put("method", "stopXray").toString()) 
+            }
+            runCatching { LibXray.resetDNS() }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf() 
@@ -138,11 +128,13 @@ class NaderVpnService : VpnService() {
     private fun closeVpn() {
         runCatching { vpnInterface?.close() }
         vpnInterface = null
+        dialerController = null
     }
 
     override fun onDestroy() {
         runCatching { vpnInterface?.close() }
         vpnInterface = null
+        dialerController = null
         running.set(false)
         scope.cancel()
         super.onDestroy()
