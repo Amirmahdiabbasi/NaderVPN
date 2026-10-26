@@ -27,7 +27,7 @@ class NaderVpnService : VpnService() {
         const val EXTRA_CONFIG = "vpn_config"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
-        private const val API_VERSION = 3
+        private const val API_VERSION = 1
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
