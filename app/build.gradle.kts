@@ -5,6 +5,16 @@ plugins {
 }
 
 android {
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("nader-release.keystore")
+            storePassword = "nader123"
+            keyAlias = "nader"
+            keyPassword = "nader123"
+        }
+    }
+
     namespace = "ir.iranajavidan.nader"
     compileSdk = 35
 
@@ -18,11 +28,15 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
