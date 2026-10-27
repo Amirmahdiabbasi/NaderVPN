@@ -214,7 +214,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestConnect() {
-        if (settingsStore.mode == "XRAY" && selectedConfig.value == null) { 
+        if (selectedConfig.value == null) { 
             statusText.value = "ابتدا یک کانفیگ انتخاب کنید"
             return 
         }
