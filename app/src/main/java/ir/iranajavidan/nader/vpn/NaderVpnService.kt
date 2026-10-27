@@ -3,7 +3,6 @@ package ir.iranajavidan.nader.vpn
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -22,6 +21,7 @@ import kotlinx.coroutines.launch
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -30,10 +30,9 @@ class NaderVpnService : VpnService() {
         const val ACTION_CONNECT = "ir.iranajavidan.nader.CONNECT"
         const val ACTION_DISCONNECT = "ir.iranajavidan.nader.DISCONNECT"
         const val EXTRA_CONFIG = "vpn_config"
+        const val ACTION_STATS = "ir.iranajavidan.nader.STATS"
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
-
-        // محافظ برای اینکه initCoreEnv فقط یک بار اجرا شود
         private val coreInitialized = AtomicBoolean(false)
     }
 
@@ -60,23 +59,14 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
             try {
-                // ۱. مقداردهی اولیه هسته (فقط یک بار در طول عمر اپ)
                 if (coreInitialized.compareAndSet(false, true)) {
-                    try {
-                        Seq.setContext(applicationContext)
-                        val assetPath = getDir("assets", Context.MODE_PRIVATE).absolutePath
-                        val deviceId = getDeviceIdForXUDPBaseKey()
-                        Libv2ray.initCoreEnv(assetPath, deviceId)
-                        copyAssetsTo(File(assetPath))
-                        Log.i("NaderVPN", "Core environment initialized successfully")
-                    } catch (e: Exception) {
-                        Log.e("NaderVPN", "Failed to initialize core environment", e)
-                        coreInitialized.set(false)
-                        throw e
-                    }
+                    Seq.setContext(applicationContext)
+                    val assetPath = getDir("assets", MODE_PRIVATE).absolutePath
+                    val deviceId = getDeviceId()
+                    Libv2ray.initCoreEnv(assetPath, deviceId)
+                    copyAssetsTo(File(assetPath))
                 }
 
-                // ۲. ساخت TUN
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
                     .setMtu(1500)
@@ -89,20 +79,25 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                // ۳. تعریف Callback
                 val callback = object : CoreCallbackHandler {
                     override fun onEmitStatus(code: Long, message: String?): Long {
                         Log.d("NaderVPN", "Core Status: $code - $message")
+                        // ارسال آمار از طریق Callback هسته (اگر هسته ارسال کند)
+                        if (code == 0L && message != null) {
+                            broadcastStats(message)
+                        }
                         return 0L
                     }
                     override fun shutdown(): Long = 0L
                     override fun startup(): Long = 0L
                 }
 
-                // ۴. ساخت کنترلر و اجرا
                 coreController = Libv2ray.newCoreController(callback)
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
                 coreController?.startLoop(cleanConfig, vpnInterface?.fd ?: 0)
+                
+                // حلقه دریافت آمار (هر ۱ ثانیه)
+                startStatsLoop()
 
                 updateNotification("نادر متصل است")
 
@@ -118,13 +113,40 @@ class NaderVpnService : VpnService() {
         }
     }
 
-    private fun getDeviceIdForXUDPBaseKey(): String {
+    private fun startStatsLoop() {
+        scope.launch {
+            while (running.get()) {
+                try {
+                    val stats = coreController?.queryAllOutboundTrafficStats()
+                    if (stats != null) {
+                        broadcastStats(stats)
+                    }
+                } catch (e: Exception) {
+                    // نادیده گرفتن خطاهای دریافت آمار
+                }
+                kotlinx.coroutines.delay(1000)
+            }
+        }
+    }
+
+    private fun broadcastStats(statsJson: String) {
+        try {
+            // خروجی معمولا شامل uplinkTotal و downlinkTotal است
+            val json = JSONObject(statsJson)
+            val intent = Intent(ACTION_STATS).apply {
+                putExtra("data", statsJson)
+            }
+            sendBroadcast(intent)
+        } catch (e: Exception) {
+            Log.e("NaderVPN", "Error parsing stats", e)
+        }
+    }
+
+    private fun getDeviceId(): String {
         return try {
             val androidId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID).toByteArray(Charsets.UTF_8)
             Base64.encodeToString(androidId.copyOf(32), Base64.NO_PADDING or Base64.URL_SAFE)
-        } catch (e: Exception) {
-            ""
-        }
+        } catch (e: Exception) { "" }
     }
 
     private fun copyAssetsTo(destDir: File) {
@@ -133,12 +155,8 @@ class NaderVpnService : VpnService() {
             val destFile = File(destDir, assetName)
             if (!destFile.exists()) {
                 try {
-                    assets.open(assetName).use { input ->
-                        destFile.outputStream().use { output -> input.copyTo(output) }
-                    }
-                } catch (e: Exception) {
-                    Log.e("NaderVPN", "Failed to copy asset: $assetName", e)
-                }
+                    assets.open(assetName).use { input -> destFile.outputStream().use { output -> input.copyTo(output) } }
+                } catch (e: Exception) { Log.e("NaderVPN", "Failed to copy asset: $assetName", e) }
             }
         }
     }

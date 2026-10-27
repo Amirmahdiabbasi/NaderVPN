@@ -1,9 +1,11 @@
 package ir.iranajavidan.nader
 
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
@@ -33,7 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.iranajavidan.nader.utils.ConfigParser
 import ir.iranajavidan.nader.vpn.NaderVpnService
+import libv2ray.Libv2ray
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.util.Locale
 
 class ConfigStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("vpn_config_prefs", Context.MODE_PRIVATE)
@@ -50,6 +57,15 @@ class MainActivity : ComponentActivity() {
     private var isConnecting = mutableStateOf(false)
     private var statusText = mutableStateOf("برای اتصال لمس کنید")
     private var configName = mutableStateOf("هیچ کانفیگی وارد نشده")
+    
+    // متغیرهای آمار
+    private var downloadSpeed = mutableStateOf("0.0")
+    private var uploadSpeed = mutableStateOf("0.0")
+    private var pingValue = mutableStateOf("0")
+
+    private var lastDownlink = 0L
+    private var lastUplink = 0L
+    private var lastTime = 0L
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) connect()
@@ -59,10 +75,49 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val statsReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == NaderVpnService.ACTION_STATS) {
+                val statsJson = intent.getStringExtra("data") ?: return
+                try {
+                    val json = JSONObject(statsJson)
+                    val currentDown = json.optLong("downlinkTotal", 0L)
+                    val currentUp = json.optLong("uplinkTotal", 0L)
+                    val currentTime = System.currentTimeMillis()
+
+                    if (lastTime > 0) {
+                        val timeDiff = (currentTime - lastTime) / 1000.0
+                        if (timeDiff > 0) {
+                            val downDiff = currentDown - lastDownlink
+                            val upDiff = currentUp - lastUplink
+                            
+                            val downSpeed = downDiff / timeDiff
+                            val upSpeed = upDiff / timeDiff
+                            
+                            downloadSpeed.value = formatSpeed(downSpeed)
+                            uploadSpeed.value = formatSpeed(upSpeed)
+                        }
+                    }
+                    lastDownlink = currentDown
+                    lastUplink = currentUp
+                    lastTime = currentTime
+                } catch (e: Exception) {}
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = ConfigStore(this)
         configName.value = store.name()
+
+        // ثبت شنونده آمار
+        val filter = IntentFilter(NaderVpnService.ACTION_STATS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(statsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(statsReceiver, filter)
+        }
 
         setContent {
             val snackbarHostState = remember { SnackbarHostState() }
@@ -80,6 +135,9 @@ class MainActivity : ComponentActivity() {
                             isConnecting = isConnecting.value,
                             statusText = statusText.value,
                             configName = configName.value,
+                            downloadSpeed = downloadSpeed.value,
+                            uploadSpeed = uploadSpeed.value,
+                            pingValue = pingValue.value,
                             onToggleConnection = {
                                 if (isConnected.value) disconnect() else requestConnect()
                             },
@@ -102,6 +160,18 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
+                            onTestPing = {
+                                val config = store.config()
+                                if (config != null) {
+                                    scope.launch {
+                                        pingValue.value = "..."
+                                        val ping = testPing(config)
+                                        pingValue.value = if (ping > 0) ping.toString() else "خطا"
+                                    }
+                                } else {
+                                    scope.launch { snackbarHostState.showSnackbar("ابتدا یک کانفیگ وارد کنید") }
+                                }
+                            },
                             onOpenChannel = {
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
                             }
@@ -109,6 +179,32 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun testPing(configJson: String): Long {
+        return withContext(Dispatchers.IO) {
+            try {
+                Libv2ray.measureOutboundDelay(configJson, "https://www.google.com")
+            } catch (e: Exception) {
+                -1L
+            }
+        }
+    }
+
+    private fun formatSpeed(bytesPerSec: Double): String {
+        return when {
+            bytesPerSec > 1024 * 1024 -> String.format(Locale.US, "%.2f", bytesPerSec / (1024 * 1024))
+            bytesPerSec > 1024 -> String.format(Locale.US, "%.2f", bytesPerSec / 1024)
+            else -> String.format(Locale.US, "%.0f", bytesPerSec)
+        }
+    }
+
+    private fun getSpeedUnit(bytesPerSec: Double): String {
+        return when {
+            bytesPerSec > 1024 * 1024 -> "MB/s"
+            bytesPerSec > 1024 -> "KB/s"
+            else -> "B/s"
         }
     }
 
@@ -150,6 +246,18 @@ class MainActivity : ComponentActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startService(intent) else startService(intent)
         statusText.value = "برای اتصال لمس کنید"
+        downloadSpeed.value = "0.0"
+        uploadSpeed.value = "0.0"
+        lastDownlink = 0L
+        lastUplink = 0L
+        lastTime = 0L
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            unregisterReceiver(statsReceiver)
+        } catch (e: Exception) {}
     }
 }
 
@@ -160,8 +268,12 @@ fun MainScreen(
     isConnecting: Boolean,
     statusText: String,
     configName: String,
+    downloadSpeed: String,
+    uploadSpeed: String,
+    pingValue: String,
     onToggleConnection: () -> Unit,
     onPasteConfig: () -> Unit,
+    onTestPing: () -> Unit,
     onOpenChannel: () -> Unit
 ) {
     val bgColorStart = Color(0xFF14141A)
@@ -184,15 +296,15 @@ fun MainScreen(
             Spacer(modifier = Modifier.height(30.dp))
             Text(text = "نادِر", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
             Text(text = "برای آزادی", fontSize = 15.sp, color = Color(0xFFFFBCC0), fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
-            Spacer(modifier = Modifier.height(50.dp))
+            Spacer(modifier = Modifier.height(40.dp))
 
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(220.dp).scale(scale)) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp).scale(scale)) {
                 if (isConnecting || isConnected) {
-                    Box(modifier = Modifier.size(220.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
+                    Box(modifier = Modifier.size(200.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
                 }
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(160.dp).clip(CircleShape).background(Color(0xFF1C1C24))
+                    modifier = Modifier.size(150.dp).clip(CircleShape).background(Color(0xFF1C1C24))
                         .border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -203,24 +315,39 @@ fun MainScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
-            Button(
-                onClick = onToggleConnection,
-                modifier = Modifier.fillMaxWidth().height(60.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (isConnected) Color(0xFFCF6679) else accentTeal)
-            ) {
-                Text(text = if (isConnecting) "لطفا صبر کنید..." else if (isConnected) "قطع اتصال" else "اتصال", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-            }
-
-            Spacer(modifier = Modifier.height(25.dp))
+            Spacer(modifier = Modifier.height(30.dp))
+            
+            // دکمه‌ها
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard(title = "دانلود", value = "0.0", unit = "MB", color = accentTeal, modifier = Modifier.weight(1f))
-                StatCard(title = "آپلود", value = "0.0", unit = "MB", color = Color(0xFFE040FB), modifier = Modifier.weight(1f))
-                StatCard(title = "پینگ", value = "0", unit = "ms", color = Color(0xFFFFCA28), modifier = Modifier.weight(1f))
+                Button(
+                    onClick = onToggleConnection,
+                    modifier = Modifier.weight(1f).height(55.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (isConnected) Color(0xFFCF6679) else accentTeal)
+                ) {
+                    Text(text = if (isConnecting) "صبر..." else if (isConnected) "قطع" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                }
+                OutlinedButton(
+                    onClick = onTestPing,
+                    modifier = Modifier.height(55.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)
+                ) {
+                    Text("پینگ")
+                }
             }
 
-            Spacer(modifier = Modifier.height(25.dp))
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // کارت‌های آمار
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard(title = "دانلود", value = downloadSpeed, unit = "MB/s", color = accentTeal, modifier = Modifier.weight(1f))
+                StatCard(title = "آپلود", value = uploadSpeed, unit = "MB/s", color = Color(0xFFE040FB), modifier = Modifier.weight(1f))
+                StatCard(title = "پینگ", value = pingValue, unit = "ms", color = Color(0xFFFFCA28), modifier = Modifier.weight(1f))
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
             Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("کانفیگ:", color = Color.Gray, fontSize = 13.sp)
