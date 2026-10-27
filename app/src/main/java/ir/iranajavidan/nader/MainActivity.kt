@@ -33,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.iranajavidan.nader.data.ConfigManager
+import ir.iranajavidan.nader.data.VpnConfig
 import ir.iranajavidan.nader.utils.ConfigParser
 import ir.iranajavidan.nader.vpn.NaderVpnService
 import libv2ray.Libv2ray
@@ -41,27 +43,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.Locale
+import java.util.UUID
 
-class ConfigStore(private val context: Context) {
-    private val prefs = context.getSharedPreferences("vpn_config_prefs", Context.MODE_PRIVATE)
-    fun name(): String = prefs.getString("config_name", "هیچ کانفیگی وارد نشده") ?: "هیچ کانفیگی وارد نشده"
-    fun config(): String? = prefs.getString("config_text", null)
-    fun save(name: String, text: String) {
-        prefs.edit().putString("config_name", name).putString("config_text", text).apply()
-    }
-}
+enum class Screen { Main, List, Settings }
 
 class MainActivity : ComponentActivity() {
-    private lateinit var store: ConfigStore
+    private lateinit var configManager: ConfigManager
+    private lateinit var settingsStore: SettingsStore
+    
+    private var currentScreen = mutableStateOf(Screen.Main)
+    private var configs = mutableStateOf<List<VpnConfig>>(emptyList())
+    private var selectedConfig = mutableStateOf<VpnConfig?>(null)
+    
     private var isConnected = mutableStateOf(false)
     private var isConnecting = mutableStateOf(false)
     private var statusText = mutableStateOf("برای اتصال لمس کنید")
-    private var configName = mutableStateOf("هیچ کانفیگی وارد نشده")
     
-    // متغیرهای آمار
     private var downloadSpeed = mutableStateOf("0.0")
     private var uploadSpeed = mutableStateOf("0.0")
-    private var pingValue = mutableStateOf("0")
 
     private var lastDownlink = 0L
     private var lastUplink = 0L
@@ -88,19 +87,22 @@ class MainActivity : ComponentActivity() {
                     if (lastTime > 0) {
                         val timeDiff = (currentTime - lastTime) / 1000.0
                         if (timeDiff > 0) {
-                            val downDiff = currentDown - lastDownlink
-                            val upDiff = currentUp - lastUplink
-                            
-                            val downSpeed = downDiff / timeDiff
-                            val upSpeed = upDiff / timeDiff
-                            
-                            downloadSpeed.value = formatSpeed(downSpeed)
-                            uploadSpeed.value = formatSpeed(upSpeed)
+                            downloadSpeed.value = formatSpeed((currentDown - lastDownlink) / timeDiff)
+                            uploadSpeed.value = formatSpeed((currentUp - lastUplink) / timeDiff)
+                        }
+                        } else if (currentScreen.value == Screen.Settings) {
+                            SettingsScreen(
+                                settings = settingsStore,
+                                onBack = { currentScreen.value = Screen.Main },
+                                onSave = {
+                                    settingsStore.save()
+                                    currentScreen.value = Screen.Main
+                                    scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") }
+                                }
+                            )
                         }
                     }
-                    lastDownlink = currentDown
-                    lastUplink = currentUp
-                    lastTime = currentTime
+                    lastDownlink = currentDown; lastUplink = currentUp; lastTime = currentTime
                 } catch (e: Exception) {}
             }
         }
@@ -108,16 +110,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        store = ConfigStore(this)
-        configName.value = store.name()
+        configManager = ConfigManager(this)
+        settingsStore = SettingsStore(this)
+        loadConfigs()
 
-        // ثبت شنونده آمار
         val filter = IntentFilter(NaderVpnService.ACTION_STATS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(statsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(statsReceiver, filter)
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(statsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(statsReceiver, filter)
 
         setContent {
             val snackbarHostState = remember { SnackbarHostState() }
@@ -125,70 +124,88 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
-                    Scaffold(
-                        snackbarHost = { SnackbarHost(snackbarHostState) },
-                        containerColor = Color(0xFF0A0A0E)
-                    ) { paddingValues ->
-                        MainScreen(
-                            modifier = Modifier.padding(paddingValues),
-                            isConnected = isConnected.value,
-                            isConnecting = isConnecting.value,
-                            statusText = statusText.value,
-                            configName = configName.value,
-                            downloadSpeed = downloadSpeed.value,
-                            uploadSpeed = uploadSpeed.value,
-                            pingValue = pingValue.value,
-                            onToggleConnection = {
-                                if (isConnected.value) disconnect() else requestConnect()
-                            },
-                            onPasteConfig = {
-                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = clipboard.primaryClip
-                                if (clip != null && clip.itemCount > 0) {
-                                    val rawText = clip.getItemAt(0).text.toString().trim()
-                                    if (rawText.isNotBlank()) {
-                                        val jsonConfig = ConfigParser.parseLinkToJson(rawText)
-                                        if (jsonConfig != null) {
-                                            store.save("کانفیگ کلیپ‌بورد", jsonConfig)
-                                            configName.value = "کانفیگ کلیپ‌بورد"
-                                            scope.launch { snackbarHostState.showSnackbar("کانفیگ با موفقیت پردازش شد") }
-                                        } else {
-                                            scope.launch { snackbarHostState.showSnackbar("فرمت لینک نامعتبر است!") }
-                                        }
-                                    } else {
-                                        scope.launch { snackbarHostState.showSnackbar("کلیپ‌بورد خالی است") }
-                                    }
-                                }
-                            },
-                            onTestPing = {
-                                val config = store.config()
-                                if (config != null) {
+                    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, containerColor = Color(0xFF0A0A0E)) { padding ->
+                        if (currentScreen.value == Screen.Main) {
+                            MainScreen(
+                                modifier = Modifier.padding(padding),
+                                isConnected = isConnected.value,
+                                isConnecting = isConnecting.value,
+                                statusText = statusText.value,
+                                configName = selectedConfig.value?.name ?: "هیچ کانفیگی انتخاب نشده",
+                                downloadSpeed = downloadSpeed.value,
+                                uploadSpeed = uploadSpeed.value,
+                                onToggleConnection = { if (isConnected.value) disconnect() else requestConnect() },
+                                onOpenList = { currentScreen.value = Screen.List },
+                                onOpenSettings = { currentScreen.value = Screen.Settings },
+                                onOpenChannel = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan"))) }
+                            )
+                        } else {
+                            ConfigListScreen(
+                                configs = configs.value,
+                                onConfigSelect = { config ->
+                                    selectedConfig.value = config
+                                    currentScreen.value = Screen.Main
+                                    scope.launch { snackbarHostState.showSnackbar("کانفیگ ${config.name} انتخاب شد") }
+                                },
+                                onConfigDelete = { config ->
+                                    configManager.deleteConfig(config.id)
+                                    loadConfigs()
+                                },
+                                onPingTest = { config ->
                                     scope.launch {
-                                        pingValue.value = "..."
-                                        val ping = testPing(config)
-                                        pingValue.value = if (ping > 0) ping.toString() else "خطا"
+                                        val ping = testPing(config.jsonConfig)
+                                        configManager.updatePing(config.id, ping)
+                                        loadConfigs()
                                     }
-                                } else {
-                                    scope.launch { snackbarHostState.showSnackbar("ابتدا یک کانفیگ وارد کنید") }
+                                },
+                                onBack = { currentScreen.value = Screen.Main },
+                                onAddFromClipboard = {
+                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val clip = clipboard.primaryClip
+                                    if (clip != null && clip.itemCount > 0) {
+                                        val rawText = clip.getItemAt(0).text.toString().trim()
+                                        val json = ConfigParser.parseLinkToJson(rawText)
+                                        if (json != null) {
+                                            val protocol = if (rawText.startsWith("vless")) "VLESS" else "VMess"
+                                            val name = "کانفیگ " + (configs.value.size + 1)
+                                            val newConfig = VpnConfig(UUID.randomUUID().toString(), name, protocol, "آدرس سرور", -1L, json)
+                                            configManager.saveConfig(newConfig)
+                                            loadConfigs()
+                                            scope.launch { snackbarHostState.showSnackbar("کانفیگ جدید اضافه شد") }
+                                        } else {
+                                            scope.launch { snackbarHostState.showSnackbar("لینک نامعتبر است") }
+                                        }
+                                    }
                                 }
-                            },
-                            onOpenChannel = {
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan")))
-                            }
-                        )
+                            )
+                        }
+                        } else if (currentScreen.value == Screen.Settings) {
+                            SettingsScreen(
+                                settings = settingsStore,
+                                onBack = { currentScreen.value = Screen.Main },
+                                onSave = {
+                                    settingsStore.save()
+                                    currentScreen.value = Screen.Main
+                                    scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") }
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
+    private fun loadConfigs() {
+        configs.value = configManager.getAllConfigs()
+        if (selectedConfig.value == null && configs.value.isNotEmpty()) {
+            selectedConfig.value = configs.value.first()
+        }
+    }
+
     private suspend fun testPing(configJson: String): Long {
         return withContext(Dispatchers.IO) {
-            try {
-                Libv2ray.measureOutboundDelay(configJson, "https://www.google.com")
-            } catch (e: Exception) {
-                -1L
-            }
+            try { Libv2ray.measureOutboundDelay(configJson, "https://www.google.com") } catch (e: Exception) { -1L }
         }
     }
 
@@ -200,151 +217,88 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun getSpeedUnit(bytesPerSec: Double): String {
-        return when {
-            bytesPerSec > 1024 * 1024 -> "MB/s"
-            bytesPerSec > 1024 -> "KB/s"
-            else -> "B/s"
-        }
-    }
-
     private fun requestConnect() {
-        if (store.config().isNullOrBlank()) {
-            statusText.value = "ابتدا یک کانفیگ وارد کنید"
-            return
-        }
+        if (selectedConfig.value == null) { statusText.value = "ابتدا یک کانفیگ انتخاب کنید"; return }
         isConnecting.value = true
         statusText.value = "در حال اتصال..."
-
         val intent = VpnService.prepare(this)
         if (intent != null) vpnPermission.launch(intent) else connect()
     }
 
     private fun connect() {
-        if (store.config().isNullOrBlank()) {
-            isConnecting.value = false
-            statusText.value = "ابتدا یک کانفیگ وارد کنید"
-            return
-        }
+        val config = selectedConfig.value ?: return
         statusText.value = "در حال اتصال..."
         val intent = Intent(this, NaderVpnService::class.java).apply {
             action = NaderVpnService.ACTION_CONNECT
-            putExtra(NaderVpnService.EXTRA_CONFIG, store.config())
+            putExtra(NaderVpnService.EXTRA_CONFIG, config.jsonConfig)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-
-        isConnected.value = true
-        isConnecting.value = false
-        statusText.value = "متصل"
+        isConnected.value = true; isConnecting.value = false; statusText.value = "متصل"
     }
 
     private fun disconnect() {
         statusText.value = "در حال قطع..."
         isConnected.value = false
-        val intent = Intent(this, NaderVpnService::class.java).apply {
-            action = NaderVpnService.ACTION_DISCONNECT
-        }
+        val intent = Intent(this, NaderVpnService::class.java).apply { action = NaderVpnService.ACTION_DISCONNECT }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startService(intent) else startService(intent)
         statusText.value = "برای اتصال لمس کنید"
-        downloadSpeed.value = "0.0"
-        uploadSpeed.value = "0.0"
-        lastDownlink = 0L
-        lastUplink = 0L
-        lastTime = 0L
+        downloadSpeed.value = "0.0"; uploadSpeed.value = "0.0"
+        lastDownlink = 0L; lastUplink = 0L; lastTime = 0L
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        try {
-            unregisterReceiver(statsReceiver)
-        } catch (e: Exception) {}
+        try { unregisterReceiver(statsReceiver) } catch (e: Exception) {}
     }
 }
 
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
-    isConnected: Boolean,
-    isConnecting: Boolean,
-    statusText: String,
-    configName: String,
-    downloadSpeed: String,
-    uploadSpeed: String,
-    pingValue: String,
-    onToggleConnection: () -> Unit,
-    onPasteConfig: () -> Unit,
-    onTestPing: () -> Unit,
-    onOpenChannel: () -> Unit
+    isConnected: Boolean, isConnecting: Boolean, statusText: String,
+    configName: String, downloadSpeed: String, uploadSpeed: String,
+    onToggleConnection: () -> Unit, onOpenList: () -> Unit, onOpenSettings: () -> Unit, onOpenChannel: () -> Unit
 ) {
-    val bgColorStart = Color(0xFF14141A)
-    val bgColorEnd = Color(0xFF0A0A0E)
-    val cardBg = Color(0xFF1E1E26)
-    val accentTeal = Color(0xFF00E5FF)
-
+    val bgColorStart = Color(0xFF14141A); val bgColorEnd = Color(0xFF0A0A0E)
+    val cardBg = Color(0xFF1E1E26); val accentTeal = Color(0xFF00E5FF)
     val infiniteTransition = rememberInfiniteTransition()
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (isConnecting) 1.1f else 1f,
-        animationSpec = infiniteRepeatable(animation = tween(800), repeatMode = RepeatMode.Reverse)
-    )
+    val scale by infiniteTransition.animateFloat(1f, if (isConnecting) 1.1f else 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse))
 
     Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(listOf(bgColorStart, bgColorEnd)))) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(modifier = Modifier.height(30.dp))
-            Text(text = "نادِر", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text(text = "برای آزادی", fontSize = 15.sp, color = Color(0xFFFFBCC0), fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+            Text("نادِر", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("برای آزادی", fontSize = 15.sp, color = Color(0xFFFFBCC0), fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
             Spacer(modifier = Modifier.height(40.dp))
 
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp).scale(scale)) {
-                if (isConnecting || isConnected) {
-                    Box(modifier = Modifier.size(200.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(150.dp).clip(CircleShape).background(Color(0xFF1C1C24))
-                        .border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)
-                ) {
+                if (isConnecting || isConnected) Box(modifier = Modifier.size(200.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(150.dp).clip(CircleShape).background(Color(0xFF1C1C24)).border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(text = if (isConnected) "🔓" else "🔒", fontSize = 45.sp, modifier = Modifier.alpha(if (isConnecting) 0.5f else 1f))
+                        Text(if (isConnected) "🔓" else "🔒", fontSize = 45.sp, modifier = Modifier.alpha(if (isConnecting) 0.5f else 1f))
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(text = statusText, color = if (isConnected) accentTeal else Color.LightGray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(statusText, color = if (isConnected) accentTeal else Color.LightGray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(30.dp))
-            
-            // دکمه‌ها
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = onToggleConnection,
-                    modifier = Modifier.weight(1f).height(55.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = if (isConnected) Color(0xFFCF6679) else accentTeal)
-                ) {
-                    Text(text = if (isConnecting) "صبر..." else if (isConnected) "قطع" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                Button(onClick = onToggleConnection, modifier = Modifier.weight(1f).height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isConnected) Color(0xFFCF6679) else accentTeal)) {
+                    Text(if (isConnecting) "صبر..." else if (isConnected) "قطع" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black)
                 }
-                OutlinedButton(
-                    onClick = onTestPing,
-                    modifier = Modifier.height(55.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)
-                ) {
-                    Text("پینگ")
+                OutlinedButton(onClick = onOpenList, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) {
+                    Text("لیست", fontSize = 14.sp)
+                }
+                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) {
+                    Text("⚙️", fontSize = 16.sp)
                 }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
-
-            // کارت‌های آمار
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard(title = "دانلود", value = downloadSpeed, unit = "MB/s", color = accentTeal, modifier = Modifier.weight(1f))
-                StatCard(title = "آپلود", value = uploadSpeed, unit = "MB/s", color = Color(0xFFE040FB), modifier = Modifier.weight(1f))
-                StatCard(title = "پینگ", value = pingValue, unit = "ms", color = Color(0xFFFFCA28), modifier = Modifier.weight(1f))
+                StatCard("دانلود", downloadSpeed, "MB/s", accentTeal, Modifier.weight(1f))
+                StatCard("آپلود", uploadSpeed, "MB/s", Color(0xFFE040FB), Modifier.weight(1f))
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -352,18 +306,8 @@ fun MainScreen(
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("کانفیگ:", color = Color.Gray, fontSize = 13.sp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = configName, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(configName, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-            }
-
-            Spacer(modifier = Modifier.height(15.dp))
-            Button(
-                onClick = onPasteConfig,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
-            ) {
-                Text("ورود کانفیگ از کلیپ‌بورد", color = Color.White, fontSize = 14.sp)
             }
 
             Spacer(modifier = Modifier.weight(1f))

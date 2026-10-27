@@ -13,6 +13,7 @@ import android.util.Base64
 import android.util.Log
 import android.widget.Toast
 import go.Seq
+import ir.iranajavidan.nader.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -40,8 +42,10 @@ class NaderVpnService : VpnService() {
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
     private var coreController: CoreController? = null
+    private lateinit var settingsStore: SettingsStore
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        settingsStore = SettingsStore(this)
         when (intent?.action) {
             ACTION_CONNECT -> {
                 val config = intent.getStringExtra(EXTRA_CONFIG)
@@ -69,7 +73,7 @@ class NaderVpnService : VpnService() {
 
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
-                    .setMtu(1500)
+                    .setMtu(if (settingsStore.enableFragment) 1300 else 1400)
                     .addAddress("10.8.0.2", 32)
                     .addRoute("0.0.0.0", 0)
                     .addRoute("::", 0)
@@ -81,11 +85,7 @@ class NaderVpnService : VpnService() {
 
                 val callback = object : CoreCallbackHandler {
                     override fun onEmitStatus(code: Long, message: String?): Long {
-                        Log.d("NaderVPN", "Core Status: $code - $message")
-                        // ارسال آمار از طریق Callback هسته (اگر هسته ارسال کند)
-                        if (code == 0L && message != null) {
-                            broadcastStats(message)
-                        }
+                        if (code == 0L && message != null) broadcastStats(message)
                         return 0L
                     }
                     override fun shutdown(): Long = 0L
@@ -94,11 +94,77 @@ class NaderVpnService : VpnService() {
 
                 coreController = Libv2ray.newCoreController(callback)
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
-                coreController?.startLoop(cleanConfig, vpnInterface?.fd ?: 0)
                 
-                // حلقه دریافت آمار (هر ۱ ثانیه)
-                startStatsLoop()
+                val xrayJson = JSONObject(cleanConfig)
 
+                // ۱. اعمال تنظیمات DNS
+                xrayJson.put("dns", JSONObject().apply {
+                    put("servers", JSONArray().apply { put("1.1.1.1"); put("8.8.8.8") })
+                })
+
+                // ۲. اعمال تنظیمات Routing
+                val routing = xrayJson.optJSONObject("routing") ?: JSONObject()
+                routing.put("domainStrategy", settingsStore.domainStrategy)
+                if (settingsStore.bypassLan) {
+                    val rules = routing.optJSONArray("rules") ?: JSONArray()
+                    rules.put(JSONObject().apply {
+                        put("type", "field")
+                        put("outboundTag", "direct")
+                        put("ip", JSONArray().apply { put("geoip:private"); put("geoip:ir") })
+                        put("domain", JSONArray().apply { put("geosite:private"); put("geosite:category-ir") })
+                    })
+                    routing.put("rules", rules)
+                }
+                xrayJson.put("routing", routing)
+
+                // ۳. اعمال Sniffing (اگر در کانفیگ وجود نداشت، اضافه کن)
+                val inbounds = xrayJson.optJSONArray("inbounds") ?: JSONArray()
+                for (i in 0 until inbounds.length()) {
+                    val inbound = inbounds.getJSONObject(i)
+                    if (inbound.optString("protocol") == "tun" || inbound.optString("protocol") == "socks") {
+                        if (settingsStore.enableSniffing) {
+                            inbound.put("sniffing", JSONObject().apply {
+                                put("enabled", true)
+                                put("destOverride", JSONArray().apply { put("http"); put("tls") })
+                            })
+                        }
+                    }
+                }
+
+                // ۴. اعمال Mux و Fragment در Outbounds
+                val outbounds = xrayJson.optJSONArray("outbounds") ?: JSONArray()
+                var hasDirect = false; var hasBlock = false
+                for (i in 0 until outbounds.length()) {
+                    val ob = outbounds.getJSONObject(i)
+                    val tag = ob.optString("tag")
+                    if (tag == "direct") hasDirect = true
+                    if (tag == "block") hasBlock = true
+
+                    if (tag != "direct" && tag != "block") {
+                        if (settingsStore.enableMux) {
+                            ob.put("mux", JSONObject().apply {
+                                put("enabled", true)
+                                put("concurrency", settingsStore.muxConcurrency)
+                            })
+                        }
+                        if (settingsStore.enableFragment) {
+                            val streamSettings = ob.optJSONObject("streamSettings") ?: JSONObject()
+                            val fragment = JSONObject().apply {
+                                put("packets", "tlshello")
+                                put("length", settingsStore.fragmentLength.split("-").firstOrNull() ?: "100")
+                                put("interval", settingsStore.fragmentLength.split("-").lastOrNull() ?: "200")
+                            }
+                            streamSettings.put("fragment", fragment)
+                            ob.put("streamSettings", streamSettings)
+                        }
+                    }
+                }
+                if (!hasDirect) outbounds.put(JSONObject().put("protocol", "freedom").put("tag", "direct"))
+                if (!hasBlock) outbounds.put(JSONObject().put("protocol", "blackhole").put("tag", "block"))
+                xrayJson.put("outbounds", outbounds)
+
+                coreController?.startLoop(xrayJson.toString(), vpnInterface?.fd ?: 0)
+                startStatsLoop()
                 updateNotification("نادر متصل است")
 
             } catch (e: Exception) {
@@ -106,9 +172,7 @@ class NaderVpnService : VpnService() {
                 running.set(false)
                 scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
                 updateNotification("اتصال ناموفق: ${e.message}")
-                closeVpn()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                closeVpn(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
             }
         }
     }
@@ -118,28 +182,15 @@ class NaderVpnService : VpnService() {
             while (running.get()) {
                 try {
                     val stats = coreController?.queryAllOutboundTrafficStats()
-                    if (stats != null) {
-                        broadcastStats(stats)
-                    }
-                } catch (e: Exception) {
-                    // نادیده گرفتن خطاهای دریافت آمار
-                }
+                    if (stats != null) broadcastStats(stats)
+                } catch (e: Exception) {}
                 kotlinx.coroutines.delay(1000)
             }
         }
     }
 
     private fun broadcastStats(statsJson: String) {
-        try {
-            // خروجی معمولا شامل uplinkTotal و downlinkTotal است
-            val json = JSONObject(statsJson)
-            val intent = Intent(ACTION_STATS).apply {
-                putExtra("data", statsJson)
-            }
-            sendBroadcast(intent)
-        } catch (e: Exception) {
-            Log.e("NaderVPN", "Error parsing stats", e)
-        }
+        try { sendBroadcast(Intent(ACTION_STATS).apply { putExtra("data", statsJson) }) } catch (e: Exception) {}
     }
 
     private fun getXrayDeviceId(): String {
@@ -154,9 +205,8 @@ class NaderVpnService : VpnService() {
         listOf("geoip.dat", "geosite.dat").forEach { assetName ->
             val destFile = File(destDir, assetName)
             if (!destFile.exists()) {
-                try {
-                    assets.open(assetName).use { input -> destFile.outputStream().use { output -> input.copyTo(output) } }
-                } catch (e: Exception) { Log.e("NaderVPN", "Failed to copy asset: $assetName", e) }
+                try { assets.open(assetName).use { input -> destFile.outputStream().use { output -> input.copyTo(output) } } } 
+                catch (e: Exception) { Log.e("NaderVPN", "copy fail: $assetName", e) }
             }
         }
     }
@@ -166,9 +216,7 @@ class NaderVpnService : VpnService() {
         scope.launch {
             runCatching { coreController?.stopLoop() }
             coreController = null
-            closeVpn()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            closeVpn(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
         }
     }
 
@@ -182,9 +230,7 @@ class NaderVpnService : VpnService() {
         coreController = null
         runCatching { vpnInterface?.close() }
         vpnInterface = null
-        running.set(false)
-        scope.cancel()
-        super.onDestroy()
+        running.set(false); scope.cancel(); super.onDestroy()
     }
 
     override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
