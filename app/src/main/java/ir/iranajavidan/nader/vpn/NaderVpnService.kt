@@ -80,14 +80,13 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** جادوی نهایی: فقط xrayJson و به صورت رشته ***
-                val payloadObj = JSONObject()
-                    .put("xrayJson", xrayJson.toString())
+                // *** نسخه 4 و بدون datDir ***
+                val payload = JSONObject().put("xrayJson", xrayJson.toString())
 
                 val request = JSONObject()
-                    .put("apiVersion", 3) 
+                    .put("apiVersion", 4L) // عدد نهایی 4 که از خود فایل استخراج کردیم
                     .put("method", "runXray")
-                    .put("payload", payloadObj.toString()) // <-- پاس دادن به صورت String
+                    .put("payload", payload.toString()) // به صورت String
 
                 val responseText = LibXray.invoke(request.toString())
                 val response = JSONObject(responseText)
@@ -113,7 +112,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", 3).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", 4L).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
