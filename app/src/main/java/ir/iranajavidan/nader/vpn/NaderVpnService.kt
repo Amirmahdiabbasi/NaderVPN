@@ -63,11 +63,9 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                // تمیز کردن کاراکترهای نامرئی
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").trim()
-                
-                // استفاده از JSONObject برای تزریق fd به شکل بسیار امن
                 val xrayJson = JSONObject(cleanConfig)
+                
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
@@ -82,13 +80,15 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // استفاده از نسخه API که خود کتابخانه اعلام می‌کند
-                val apiVersion = LibXray.LibXrayAPIVersion
+                // *** مهم‌ترین بخش: اضافه کردن datDir ***
+                val payload = JSONObject()
+                    .put("xrayJson", xrayJson.toString())
+                    .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
-                    .put("apiVersion", apiVersion)
+                    .put("apiVersion", LibXray.LibXrayAPIVersion)
                     .put("method", "runXray")
-                    .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
+                    .put("payload", payload)
 
                 val responseText = LibXray.invoke(request.toString())
                 val response = JSONObject(responseText)
