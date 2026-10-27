@@ -8,12 +8,11 @@ import org.json.JSONObject
 object ConfigParser {
     fun parseLinkToJson(link: String): String? {
         return try {
-            // پاک کردن کاراکترهای نامرئی (BOM) که باعث خطای line 1 می‌شوند
             val t = link.replace("\uFEFF", "").trim()
             when {
                 t.startsWith("vless://") -> parseVless(t)
                 t.startsWith("vmess://") -> parseVmess(t)
-                t.startsWith("{") -> t
+                t.startsWith("{") -> JSONObject(t).toString() // اعتبارسنجی JSON خام
                 else -> null
             }
         } catch (e: Exception) { null }

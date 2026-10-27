@@ -32,7 +32,6 @@ class NaderVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
-    private var dialerController: XrayDialerController? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -64,33 +63,27 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                dialerController = XrayDialerController(this@NaderVpnService)
-                LibXray.registerDialerController(dialerController)
-
-                val xrayJson = try { JSONObject(configText) } catch (e: Exception) { throw Exception("فرمت JSON معتبر نیست") }
+                val xrayJson = try { JSONObject(configText) } catch (e: Exception) { throw Exception("کانفیگ ورودی JSON معتبر نیست") }
                 
-                // تزریق TUN FD
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
-                    put("settings", JSONObject().apply { put("mtu", 1500) })
+                    put("settings", JSONObject().apply {
+                        put("mtu", 1500)
+                        put("fd", vpnInterface!!.fd) // استانداردسازی در settings
+                    })
                 })
                 xrayJson.put("inbounds", newInbounds)
 
+                // برای اطمینان بیشتر، هر دو حالت را ست می‌کنیم
                 val env = xrayJson.optJSONObject("env") ?: JSONObject()
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // استفاده از نسخه دقیق API خود کتابخانه
-                val apiVersion = LibXray.LibXrayAPIVersion
-                Log.d("NaderVPN", "Using API Version: $apiVersion")
-
-                val payload = JSONObject().put("xrayJson", xrayJson.toString())
-
                 val request = JSONObject()
-                    .put("apiVersion", apiVersion)
+                    .put("apiVersion", LibXray.LibXrayAPIVersion)
                     .put("method", "runXray")
-                    .put("payload", payload)
+                    .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
 
                 val responseText = LibXray.invoke(request.toString())
                 val response = JSONObject(responseText)
@@ -118,7 +111,6 @@ class NaderVpnService : VpnService() {
             runCatching { 
                 LibXray.invoke(JSONObject().put("apiVersion", LibXray.LibXrayAPIVersion).put("method", "stopXray").toString()) 
             }
-            runCatching { LibXray.resetDNS() }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf() 
@@ -128,13 +120,11 @@ class NaderVpnService : VpnService() {
     private fun closeVpn() {
         runCatching { vpnInterface?.close() }
         vpnInterface = null
-        dialerController = null
     }
 
     override fun onDestroy() {
         runCatching { vpnInterface?.close() }
         vpnInterface = null
-        dialerController = null
         running.set(false)
         scope.cancel()
         super.onDestroy()
