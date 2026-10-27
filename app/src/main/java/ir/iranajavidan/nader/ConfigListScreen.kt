@@ -18,8 +18,8 @@ import ir.iranajavidan.nader.data.VpnConfig
 @Composable
 fun ConfigListScreen(
     configs: List<VpnConfig>, onConfigSelect: (VpnConfig) -> Unit, onConfigDelete: (VpnConfig) -> Unit,
-    onPingTest: (VpnConfig) -> Unit, onConfigExport: (VpnConfig) -> Unit, onBack: () -> Unit, onAddFromClipboard: () -> Unit,
-    onAddFromSubscription: () -> Unit, onAddFromQR: () -> Unit
+    onPingTest: (VpnConfig) -> Unit, onConfigExport: (VpnConfig) -> Unit, onConfigEdit: (VpnConfig) -> Unit,
+    onBack: () -> Unit, onAddFromClipboard: () -> Unit, onAddFromSubscription: () -> Unit, onAddFromQR: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F13))) {
         Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -29,8 +29,8 @@ fun ConfigListScreen(
         }
 
         Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onAddFromQR, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📷 اسکن QR", fontSize = 12.sp) }
-            Button(onClick = onAddFromSubscription, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("🔗 لینک ساب", fontSize = 12.sp) }
+            Button(onClick = onAddFromQR, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📷 QR", fontSize = 12.sp) }
+            Button(onClick = onAddFromSubscription, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("🔗 ساب", fontSize = 12.sp) }
             Button(onClick = onAddFromClipboard, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📋 کلیپ‌بورد", fontSize = 12.sp) }
         }
 
@@ -48,11 +48,12 @@ fun ConfigListScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(config.protocol, color = Color(0xFFFFCA28), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    TextButton(onClick = { onPingTest(config) }) { Text("پینگ", color = Color(0xFF64B5F6), fontSize = 11.sp) }
-                                    TextButton(onClick = { onConfigExport(config) }) { Text("کپی", color = Color(0xFF81C784), fontSize = 11.sp) }
-                                    TextButton(onClick = { onConfigDelete(config) }) { Text("حذف", color = Color(0xFFCF6679), fontSize = 11.sp) }
-                                    TextButton(onClick = { onConfigSelect(config) }) { Text("اتصال", color = Color(0xFF00E5FF), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    TextButton(onClick = { onPingTest(config) }) { Text("پینگ", color = Color(0xFF64B5F6), fontSize = 10.sp) }
+                                    TextButton(onClick = { onConfigEdit(config) }) { Text("ویرایش", color = Color(0xFFFFD700), fontSize = 10.sp) }
+                                    TextButton(onClick = { onConfigExport(config) }) { Text("کپی", color = Color(0xFF81C784), fontSize = 10.sp) }
+                                    TextButton(onClick = { onConfigDelete(config) }) { Text("حذف", color = Color(0xFFCF6679), fontSize = 10.sp) }
+                                    TextButton(onClick = { onConfigSelect(config) }) { Text("اتصال", color = Color(0xFF00E5FF), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                                 }
                             }
                         }

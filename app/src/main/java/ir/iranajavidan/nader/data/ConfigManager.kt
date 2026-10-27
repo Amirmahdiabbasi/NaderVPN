@@ -6,12 +6,8 @@ import org.json.JSONObject
 import java.io.File
 
 data class VpnConfig(
-    val id: String,
-    val name: String,
-    val protocol: String,
-    val address: String,
-    var ping: Long = -1L,
-    val jsonConfig: String
+    val id: String, val name: String, val protocol: String, val address: String,
+    var ping: Long = -1L, val jsonConfig: String
 )
 
 class ConfigManager(context: Context) {
@@ -24,14 +20,7 @@ class ConfigManager(context: Context) {
             val array = JSONArray(file.readText())
             for (i in 0 until array.length()) {
                 val obj = array.getJSONObject(i)
-                list.add(VpnConfig(
-                    id = obj.getString("id"),
-                    name = obj.getString("name"),
-                    protocol = obj.getString("protocol"),
-                    address = obj.getString("address"),
-                    ping = obj.optLong("ping", -1L),
-                    jsonConfig = obj.getString("jsonConfig")
-                ))
+                list.add(VpnConfig(obj.getString("id"), obj.getString("name"), obj.getString("protocol"), obj.getString("address"), obj.optLong("ping", -1L), obj.getString("jsonConfig")))
             }
             list
         } catch (e: Exception) { emptyList() }
@@ -62,22 +51,15 @@ class ConfigManager(context: Context) {
     fun updatePing(id: String, ping: Long) {
         val configs = getAllConfigs().toMutableList()
         val index = configs.indexOfFirst { it.id == id }
-        if (index != -1) {
-            configs[index] = configs[index].copy(ping = ping)
-            saveAll(configs)
-        }
+        if (index != -1) { configs[index] = configs[index].copy(ping = ping); saveAll(configs) }
     }
 
     private fun saveAll(configs: List<VpnConfig>) {
         val array = JSONArray()
         configs.forEach {
             array.put(JSONObject().apply {
-                put("id", it.id)
-                put("name", it.name)
-                put("protocol", it.protocol)
-                put("address", it.address)
-                put("ping", it.ping)
-                put("jsonConfig", it.jsonConfig)
+                put("id", it.id); put("name", it.name); put("protocol", it.protocol)
+                put("address", it.address); put("ping", it.ping); put("jsonConfig", it.jsonConfig)
             })
         }
         file.writeText(array.toString())
