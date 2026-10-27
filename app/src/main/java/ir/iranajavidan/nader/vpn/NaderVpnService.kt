@@ -18,7 +18,6 @@ import kotlinx.coroutines.launch
 import libXray.LibXray
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 class NaderVpnService : VpnService() {
@@ -81,17 +80,13 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** ساخت فایل دیباگ برای بررسی دقیق مشکل ***
-                val debugFile = File(getExternalFilesDir(null), "xray_debug.json")
-                debugFile.writeText(xrayJson.toString())
-
-                // هاردکد کردن apiVersion = 1 برای جلوگیری از خطای نسخه
+                // *** تنظیم apiVersion=3 و برگرداندن datDir ***
                 val payload = JSONObject()
                     .put("xrayJson", xrayJson.toString())
                     .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
-                    .put("apiVersion", 1)
+                    .put("apiVersion", 3) // نسخه 3 قطعاً مورد نیاز است
                     .put("method", "runXray")
                     .put("payload", payload)
 
@@ -119,7 +114,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", 3).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
