@@ -17,61 +17,36 @@ import ir.iranajavidan.nader.data.VpnConfig
 
 @Composable
 fun ConfigListScreen(
-    configs: List<VpnConfig>,
-    onConfigSelect: (VpnConfig) -> Unit,
-    onConfigDelete: (VpnConfig) -> Unit,
-    onPingTest: (VpnConfig) -> Unit,
-    onBack: () -> Unit,
-    onAddFromClipboard: () -> Unit
+    configs: List<VpnConfig>, onConfigSelect: (VpnConfig) -> Unit, onConfigDelete: (VpnConfig) -> Unit,
+    onPingTest: (VpnConfig) -> Unit, onBack: () -> Unit, onAddFromClipboard: () -> Unit,
+    onAddFromSubscription: () -> Unit, onAddFromQR: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F13))) {
-        Row(
-            modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← بازگشت", color = Color(0xFF00E5FF)) }
             Text("لیست کانفیگ‌ها (${configs.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            TextButton(onClick = onAddFromClipboard) { Text("+ افزودن", color = Color(0xFF00E5FF)) }
+            Spacer(modifier = Modifier.width(40.dp))
+        }
+
+        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onAddFromQR, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📷 اسکن QR", fontSize = 12.sp) }
+            Button(onClick = onAddFromSubscription, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("🔗 لینک ساب", fontSize = 12.sp) }
+            Button(onClick = onAddFromClipboard, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📋 کلیپ‌بورد", fontSize = 12.sp) }
         }
 
         if (configs.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("هیچ کانفیگی وجود ندارد", color = Color.Gray)
-            }
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("هیچ کانفیگی وجود ندارد", color = Color.Gray) }
         } else {
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(configs, key = { it.id }) { config ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(config.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    Text(config.address, color = Color.Gray, fontSize = 11.sp)
-                                }
-                                Text(
-                                    text = if (config.ping > 0) "${config.ping} ms" else "---",
-                                    color = if (config.ping > 0) Color(0xFF00E5FF) else Color.Gray,
-                                    fontSize = 13.sp, fontWeight = FontWeight.Bold
-                                )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column { Text(config.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp); Text(config.address, color = Color.Gray, fontSize = 11.sp) }
+                                Text(text = if (config.ping > 0) "${config.ping} ms" else "---", color = if (config.ping > 0) Color(0xFF00E5FF) else Color.Gray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(config.protocol, color = Color(0xFFFFCA28), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = { onPingTest(config) }) { Text("پینگ", color = Color(0xFF64B5F6), fontSize = 11.sp) }

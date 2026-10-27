@@ -87,5 +87,6 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     implementation(files("libs/libv2ray.aar"))
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
