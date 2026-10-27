@@ -217,7 +217,10 @@ class MainActivity : ComponentActivity() {
     private fun loadInstalledApps(context: Context): List<Pair<String, String>> {
         val pm = context.packageManager
         val apps = pm.getInstalledPackages(0)
-        return apps.map { it.packageName to (pm.getApplicationLabel(it.applicationInfo).toString()) }.sortedBy { it.second.lowercase() }
+        return apps.mapNotNull { pkgInfo ->
+            val appInfo = pkgInfo.applicationInfo ?: return@mapNotNull null
+            pkgInfo.packageName to pm.getApplicationLabel(appInfo).toString()
+        }.sortedBy { it.second.lowercase() }
     }
 
     private fun processNewConfig(rawText: String) {
