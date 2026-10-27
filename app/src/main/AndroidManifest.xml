@@ -34,7 +34,6 @@
         </service>
         
         <service 
-            android:name=".vpn.PsiphonService" 
             android:process=":psiphon" 
             android:exported="false" />
             

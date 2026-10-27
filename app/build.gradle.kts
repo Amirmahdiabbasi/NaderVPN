@@ -89,5 +89,4 @@ dependencies {
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     
     implementation(files("libs/libv2ray.aar"))
-    implementation(files("libs/ca.psiphon.aar"))
 }

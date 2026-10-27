@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -235,7 +236,6 @@ fun MainScreen(modifier: Modifier = Modifier, isConnected: Boolean, isConnecting
                 
                 Spacer(modifier = Modifier.height(40.dp))
                 
-                // دایره مرکزی فقط با لوگو
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.size(180.dp).scale(scale)) {
                     if (isConnecting || isConnected) Box(modifier = Modifier.size(180.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(140.dp).clip(CircleShape).background(Color(0xFF1C1C24)).border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)) {
@@ -243,7 +243,6 @@ fun MainScreen(modifier: Modifier = Modifier, isConnected: Boolean, isConnecting
                     }
                 }
                 
-                // نمایش وضعیت به صورت کوچک زیر دایره
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(statusText, color = if (isConnected) accentTeal else Color.LightGray, fontSize = 14.sp, fontWeight = FontWeight.Bold)
 
@@ -256,9 +255,9 @@ fun MainScreen(modifier: Modifier = Modifier, isConnected: Boolean, isConnecting
                         shape = RoundedCornerShape(16.dp), 
                         colors = ButtonDefaults.buttonColors(
                             containerColor = when {
-                                isConnected -> Color(0xFFCF6679) // قرمز برای قطع
-                                isConnecting -> Color(0xFFFF9800) // نارنجی برای لغو
-                                else -> accentTeal // فیروزه‌ای برای اتصال
+                                isConnected -> Color(0xFFCF6679)
+                                isConnecting -> Color(0xFFFF9800)
+                                else -> accentTeal
                             }
                         )
                     ) { 
@@ -271,8 +270,8 @@ fun MainScreen(modifier: Modifier = Modifier, isConnected: Boolean, isConnecting
                             fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black
                         ) 
                     }
-                    OutlinedButton(onClick = onOpenList, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) { Text("لیست", fontSize = 14.sp) }
-                    OutlinedButton(onClick = onOpenSettings, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) { Text("⚙️", fontSize = 16.sp) }
+                    OutlinedButton(onClick = onOpenList, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = BorderStroke(1.dp, Color.DarkGray)) { Text("لیست", fontSize = 14.sp) }
+                    OutlinedButton(onClick = onOpenSettings, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = BorderStroke(1.dp, Color.DarkGray)) { Text("⚙️", fontSize = 16.sp) }
                 }
                 
                 Spacer(modifier = Modifier.height(20.dp))
