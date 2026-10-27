@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.iranajavidan.nader.data.ConfigManager
+import ir.iranajavidan.nader.data.SettingsStore
 import ir.iranajavidan.nader.data.VpnConfig
 import ir.iranajavidan.nader.utils.ConfigParser
 import ir.iranajavidan.nader.vpn.NaderVpnService
@@ -90,17 +91,6 @@ class MainActivity : ComponentActivity() {
                             downloadSpeed.value = formatSpeed((currentDown - lastDownlink) / timeDiff)
                             uploadSpeed.value = formatSpeed((currentUp - lastUplink) / timeDiff)
                         }
-                        } else if (currentScreen.value == Screen.Settings) {
-                            SettingsScreen(
-                                settings = settingsStore,
-                                onBack = { currentScreen.value = Screen.Main },
-                                onSave = {
-                                    settingsStore.save()
-                                    currentScreen.value = Screen.Main
-                                    scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") }
-                                }
-                            )
-                        }
                     }
                     lastDownlink = currentDown; lastUplink = currentUp; lastTime = currentTime
                 } catch (e: Exception) {}
@@ -125,70 +115,73 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
                     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, containerColor = Color(0xFF0A0A0E)) { padding ->
-                        if (currentScreen.value == Screen.Main) {
-                            MainScreen(
-                                modifier = Modifier.padding(padding),
-                                isConnected = isConnected.value,
-                                isConnecting = isConnecting.value,
-                                statusText = statusText.value,
-                                configName = selectedConfig.value?.name ?: "هیچ کانفیگی انتخاب نشده",
-                                downloadSpeed = downloadSpeed.value,
-                                uploadSpeed = uploadSpeed.value,
-                                onToggleConnection = { if (isConnected.value) disconnect() else requestConnect() },
-                                onOpenList = { currentScreen.value = Screen.List },
-                                onOpenSettings = { currentScreen.value = Screen.Settings },
-                                onOpenChannel = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan"))) }
-                            )
-                        } else {
-                            ConfigListScreen(
-                                configs = configs.value,
-                                onConfigSelect = { config ->
-                                    selectedConfig.value = config
-                                    currentScreen.value = Screen.Main
-                                    scope.launch { snackbarHostState.showSnackbar("کانفیگ ${config.name} انتخاب شد") }
-                                },
-                                onConfigDelete = { config ->
-                                    configManager.deleteConfig(config.id)
-                                    loadConfigs()
-                                },
-                                onPingTest = { config ->
-                                    scope.launch {
-                                        val ping = testPing(config.jsonConfig)
-                                        configManager.updatePing(config.id, ping)
+                        when (currentScreen.value) {
+                            Screen.Main -> {
+                                MainScreen(
+                                    modifier = Modifier.padding(padding),
+                                    isConnected = isConnected.value,
+                                    isConnecting = isConnecting.value,
+                                    statusText = statusText.value,
+                                    configName = selectedConfig.value?.name ?: "هیچ کانفیگی انتخاب نشده",
+                                    downloadSpeed = downloadSpeed.value,
+                                    uploadSpeed = uploadSpeed.value,
+                                    onToggleConnection = { if (isConnected.value) disconnect() else requestConnect() },
+                                    onOpenList = { currentScreen.value = Screen.List },
+                                    onOpenSettings = { currentScreen.value = Screen.Settings },
+                                    onOpenChannel = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan"))) }
+                                )
+                            }
+                            Screen.List -> {
+                                ConfigListScreen(
+                                    configs = configs.value,
+                                    onConfigSelect = { config ->
+                                        selectedConfig.value = config
+                                        currentScreen.value = Screen.Main
+                                        scope.launch { snackbarHostState.showSnackbar("کانفیگ ${config.name} انتخاب شد") }
+                                    },
+                                    onConfigDelete = { config ->
+                                        configManager.deleteConfig(config.id)
                                         loadConfigs()
-                                    }
-                                },
-                                onBack = { currentScreen.value = Screen.Main },
-                                onAddFromClipboard = {
-                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = clipboard.primaryClip
-                                    if (clip != null && clip.itemCount > 0) {
-                                        val rawText = clip.getItemAt(0).text.toString().trim()
-                                        val json = ConfigParser.parseLinkToJson(rawText)
-                                        if (json != null) {
-                                            val protocol = if (rawText.startsWith("vless")) "VLESS" else "VMess"
-                                            val name = "کانفیگ " + (configs.value.size + 1)
-                                            val newConfig = VpnConfig(UUID.randomUUID().toString(), name, protocol, "آدرس سرور", -1L, json)
-                                            configManager.saveConfig(newConfig)
+                                    },
+                                    onPingTest = { config ->
+                                        scope.launch {
+                                            val ping = testPing(config.jsonConfig)
+                                            configManager.updatePing(config.id, ping)
                                             loadConfigs()
-                                            scope.launch { snackbarHostState.showSnackbar("کانفیگ جدید اضافه شد") }
-                                        } else {
-                                            scope.launch { snackbarHostState.showSnackbar("لینک نامعتبر است") }
+                                        }
+                                    },
+                                    onBack = { currentScreen.value = Screen.Main },
+                                    onAddFromClipboard = {
+                                        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        val clip = clipboard.primaryClip
+                                        if (clip != null && clip.itemCount > 0) {
+                                            val rawText = clip.getItemAt(0).text.toString().trim()
+                                            val json = ConfigParser.parseLinkToJson(rawText)
+                                            if (json != null) {
+                                                val protocol = if (rawText.startsWith("vless")) "VLESS" else "VMess"
+                                                val name = "کانفیگ " + (configs.value.size + 1)
+                                                val newConfig = VpnConfig(UUID.randomUUID().toString(), name, protocol, "آدرس سرور", -1L, json)
+                                                configManager.saveConfig(newConfig)
+                                                loadConfigs()
+                                                scope.launch { snackbarHostState.showSnackbar("کانفیگ جدید اضافه شد") }
+                                            } else {
+                                                scope.launch { snackbarHostState.showSnackbar("لینک نامعتبر است") }
+                                            }
                                         }
                                     }
-                                }
-                            )
-                        }
-                        } else if (currentScreen.value == Screen.Settings) {
-                            SettingsScreen(
-                                settings = settingsStore,
-                                onBack = { currentScreen.value = Screen.Main },
-                                onSave = {
-                                    settingsStore.save()
-                                    currentScreen.value = Screen.Main
-                                    scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") }
-                                }
-                            )
+                                )
+                            }
+                            Screen.Settings -> {
+                                SettingsScreen(
+                                    settings = settingsStore,
+                                    onBack = { currentScreen.value = Screen.Main },
+                                    onSave = {
+                                        settingsStore.save()
+                                        currentScreen.value = Screen.Main
+                                        scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
