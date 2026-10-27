@@ -10,7 +10,6 @@
         android:allowBackup="true"
         android:icon="@drawable/logo_image" 
         android:label="نادر VPN"
-        android:roundIcon="@drawable/logo_image"
         android:supportsRtl="true"
         android:theme="@style/Theme.NaderVPN">
         
@@ -32,10 +31,5 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
-        
-        <service 
-            android:process=":psiphon" 
-            android:exported="false" />
-            
     </application>
 </manifest>
