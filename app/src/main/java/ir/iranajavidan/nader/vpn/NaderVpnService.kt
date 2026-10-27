@@ -34,7 +34,6 @@ class NaderVpnService : VpnService() {
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
     private lateinit var xrayEngine: XrayEngine
-    private var psiphonManager: PsiphonManager? = null
     private lateinit var settingsStore: SettingsStore
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -42,10 +41,7 @@ class NaderVpnService : VpnService() {
         xrayEngine = XrayEngine(this)
 
         when (intent?.action) {
-            ACTION_CONNECT -> {
-                val config = intent.getStringExtra(EXTRA_CONFIG)
-                connect(config ?: "")
-            }
+            ACTION_CONNECT -> connect(intent.getStringExtra(EXTRA_CONFIG) ?: "")
             ACTION_DISCONNECT -> disconnect()
         }
         return START_NOT_STICKY
@@ -64,18 +60,14 @@ class NaderVpnService : VpnService() {
                     .addAddress("10.8.0.2", 32)
                     .addRoute("0.0.0.0", 0)
                     .addRoute("::", 0)
-                    .addDnsServer("1.1.1.1")
+                    .addDnsServer(settingsStore.dnsServers.split(",").firstOrNull() ?: "1.1.1.1")
                     .addDisallowedApplication(packageName)
                     .establish()
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                if (settingsStore.mode == "PSIPHON") {
-                    startPsiphon(vpnInterface!!.fd)
-                } else {
-                    startXray(configText, vpnInterface!!.fd)
-                }
-
+                val xrayJson = prepareXrayConfig(configText)
+                xrayEngine.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
                 startStatsLoop()
                 updateNotification("نادر متصل است")
 
@@ -88,40 +80,41 @@ class NaderVpnService : VpnService() {
         }
     }
 
-    private fun startXray(configText: String, fd: Int) {
-        // *** کتابخانه خودش TUN را مدیریت می‌کند، ما inbounds را تزریق نمی‌کنیم ***
+    private fun prepareXrayConfig(configText: String): String {
         val xrayJson = try { JSONObject(configText.trim()) } catch (e: Exception) { JSONObject() }
         
-        xrayJson.put("dns", JSONObject().put("servers", JSONArray().apply { put("1.1.1.1"); put("8.8.8.8") }))
+        val dnsList = JSONArray()
+        settingsStore.dnsServers.split(",").forEach { dnsList.put(it.trim()) }
+        xrayJson.put("dns", JSONObject().put("servers", dnsList))
         
-        xrayEngine.start(xrayJson.toString(), fd) { stats -> broadcastStats(stats) }
-    }
-
-    private fun startPsiphon(fd: Int) {
-        psiphonManager = PsiphonManager(this, { port ->
-            Log.i("NaderVPN", "Psiphon proxy ready on $port")
-            
-            // ساختن یک کانفیگ Xray که کل ترافیک را به سایفون بفرستد
-            val dummyConfig = JSONObject().apply {
-                put("log", JSONObject().put("loglevel", "warning"))
-                put("dns", JSONObject().put("servers", JSONArray().apply { put("1.1.1.1") }))
-                put("outbounds", JSONArray().apply {
-                    put(JSONObject().apply {
-                        put("protocol", "socks")
-                        put("settings", JSONObject().put("servers", JSONArray().apply {
-                            put(JSONObject().put("address", "127.0.0.1").put("port", port))
-                        }))
-                    })
+        val inbounds = xrayJson.optJSONArray("inbounds") ?: JSONArray()
+        for (i in 0 until inbounds.length()) {
+            val inbound = inbounds.getJSONObject(i)
+            if (settingsStore.enableSniffing) {
+                inbound.put("sniffing", JSONObject().apply {
+                    put("enabled", true)
+                    put("destOverride", JSONArray().apply { put("http"); put("tls"); put("quic") })
                 })
-            }.toString()
-            
-            xrayEngine.start(dummyConfig, fd) { stats -> broadcastStats(stats) }
-            
-        }, { error ->
-            Log.e("NaderVPN", "Psiphon error: $error")
-        })
+            }
+        }
+        xrayJson.put("inbounds", inbounds)
 
-        psiphonManager?.start(settingsStore.psiphonHost, settingsStore.psiphonPort)
+        val routing = JSONObject().put("domainStrategy", settingsStore.domainStrategy)
+        val outbounds = xrayJson.optJSONArray("outbounds") ?: JSONArray()
+        
+        if (settingsStore.bypassLan) {
+            routing.put("rules", JSONArray().apply {
+                put(JSONObject().apply {
+                    put("type", "field"); put("outboundTag", "direct")
+                    put("ip", JSONArray().apply { put("geoip:private"); put("geoip:ir") })
+                    put("domain", JSONArray().apply { put("geosite:private"); put("geosite:category-ir") })
+                })
+            })
+        }
+        
+        xrayJson.put("routing", routing)
+        xrayJson.put("outbounds", outbounds)
+        return xrayJson.toString()
     }
 
     private fun startStatsLoop() {
@@ -145,8 +138,6 @@ class NaderVpnService : VpnService() {
     private fun disconnectInternal() {
         scope.launch {
             xrayEngine.stop()
-            psiphonManager?.stop()
-            psiphonManager = null
             runCatching { vpnInterface?.close() }
             vpnInterface = null
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -156,8 +147,6 @@ class NaderVpnService : VpnService() {
 
     override fun onDestroy() {
         xrayEngine.stop()
-        psiphonManager?.stop()
-        psiphonManager = null
         runCatching { vpnInterface?.close() }
         vpnInterface = null
         running.set(false); scope.cancel(); super.onDestroy()

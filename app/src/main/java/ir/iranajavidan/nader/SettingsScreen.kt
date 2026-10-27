@@ -21,78 +21,45 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onSave: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF0F0F13))
-            .verticalScroll(rememberScrollState())
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F13)).verticalScroll(rememberScrollState())) {
+        Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← بازگشت", color = Color(0xFF00E5FF)) }
             Text("تنظیمات پیشرفته", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             TextButton(onClick = onSave) { Text("ذخیره", color = Color(0xFF00E5FF)) }
         }
 
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            
-            // Mux Settings
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("شبکه و DNS", color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(value = settings.dnsServers, onValueChange = { settings.dnsServers = it }, label = { Text("DNS") }, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("عبور ندادن ترافیک LAN و ایران", color = Color.LightGray, fontSize = 14.sp)
+                        Switch(checked = settings.bypassLan, onCheckedChange = { settings.bypassLan = it })
+                    }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("شناسایی دامنه (Sniffing)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("فعال‌سازی (لازم برای تلگرام)", color = Color.LightGray, fontSize = 14.sp)
+                        Switch(checked = settings.enableSniffing, onCheckedChange = { settings.enableSniffing = it })
+                    }
+                }
+            }
+
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("تنظیمات Mux", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("فعال‌سازی Mux (کاهش تاخیر)", color = Color.LightGray, fontSize = 14.sp)
+                        Text("فعال‌سازی Mux", color = Color.LightGray, fontSize = 14.sp)
                         Switch(checked = settings.enableMux, onCheckedChange = { settings.enableMux = it })
-                    }
-                    if (settings.enableMux) {
-                        Text("Concurrency: ${settings.muxConcurrency}", color = Color.Gray, fontSize = 12.sp)
-                        Slider(
-                            value = settings.muxConcurrency.toFloat(),
-                            onValueChange = { settings.muxConcurrency = it.toInt() },
-                            valueRange = 1f..64f
-                        )
-                    }
-                }
-            }
-
-            // Fragment Settings
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("تنظیمات Fragment (دور زدن فیلترینگ)", color = Color.White, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("فعال‌سازی Fragment", color = Color.LightGray, fontSize = 14.sp)
-                        Switch(checked = settings.enableFragment, onCheckedChange = { settings.enableFragment = it })
-                    }
-                    if (settings.enableFragment) {
-                        OutlinedTextField(
-                            value = settings.fragmentLength,
-                            onValueChange = { settings.fragmentLength = it },
-                            label = { Text("طول Fragment (مثلاً 100-200)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
-                        )
-                    }
-                }
-            }
-
-            // Routing & Sniffing
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("تنظیمات مسیریابی", color = Color.White, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("عبور ندادن ترافیک شبکه محلی (LAN)", color = Color.LightGray, fontSize = 14.sp)
-                        Switch(checked = settings.bypassLan, onCheckedChange = { settings.bypassLan = it })
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("شناسایی دامنه (Sniffing)", color = Color.LightGray, fontSize = 14.sp)
-                        Switch(checked = settings.enableSniffing, onCheckedChange = { settings.enableSniffing = it })
                     }
                 }
             }

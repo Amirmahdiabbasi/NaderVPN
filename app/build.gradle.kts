@@ -87,6 +87,5 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     implementation(files("libs/libv2ray.aar"))
-    implementation(files("libs/ca.psiphon.aar"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
