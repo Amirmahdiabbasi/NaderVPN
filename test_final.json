@@ -1,0 +1,1 @@
+{"log": {"loglevel": "warning"}, "outbounds": [{"protocol": "vless", "settings": {"vnext": [{"address": "", "port": 443, "users": [{"id": "", "encryption": "none"}]}]}, "streamSettings": {"network": "tcp", "security": "none"}}], "inbounds": [{"protocol": "tun", "settings": {"mtu": 1500, "fd": 99}}], "env": {"xray.tun.fd": 99}}

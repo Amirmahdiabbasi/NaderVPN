@@ -8,11 +8,11 @@ import org.json.JSONObject
 object ConfigParser {
     fun parseLinkToJson(link: String): String? {
         return try {
-            val t = link.replace("\uFEFF", "").trim()
+            val t = link.replace("\uFEFF", "").replace("\u200B", "").trim()
             when {
                 t.startsWith("vless://") -> parseVless(t)
                 t.startsWith("vmess://") -> parseVmess(t)
-                t.startsWith("{") -> JSONObject(t).toString() // اعتبارسنجی JSON خام
+                t.startsWith("{") -> JSONObject(t).toString()
                 else -> null
             }
         } catch (e: Exception) { null }
@@ -22,7 +22,10 @@ object ConfigParser {
         val uri = Uri.parse(link)
         val q = uri.queryParameterNames.associateWith { uri.getQueryParameter(it) }
         
-        val user = JSONObject().put("id", uri.userInfo ?: "").put("encryption", "none")
+        // *** استفاده از رمزنگاری اصلی لینک ***
+        val encryption = q["encryption"] ?: "none"
+        
+        val user = JSONObject().put("id", uri.userInfo ?: "").put("encryption", encryption)
         if (q["flow"] != null && q["flow"]!!.isNotEmpty()) user.put("flow", q["flow"])
         
         val vnext = JSONObject()
