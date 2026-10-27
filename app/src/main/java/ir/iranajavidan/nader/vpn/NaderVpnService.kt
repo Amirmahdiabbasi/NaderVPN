@@ -62,7 +62,7 @@ class NaderVpnService : VpnService() {
                 if (coreInitialized.compareAndSet(false, true)) {
                     Seq.setContext(applicationContext)
                     val assetPath = getDir("assets", MODE_PRIVATE).absolutePath
-                    val deviceId = getDeviceId()
+                    val deviceId = getXrayDeviceId()
                     Libv2ray.initCoreEnv(assetPath, deviceId)
                     copyAssetsTo(File(assetPath))
                 }
@@ -142,7 +142,7 @@ class NaderVpnService : VpnService() {
         }
     }
 
-    private fun getDeviceId(): String {
+    private fun getXrayDeviceId(): String {
         return try {
             val androidId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID).toByteArray(Charsets.UTF_8)
             Base64.encodeToString(androidId.copyOf(32), Base64.NO_PADDING or Base64.URL_SAFE)
