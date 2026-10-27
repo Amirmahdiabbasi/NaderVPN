@@ -63,13 +63,9 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                // ۱. پاکسازی کامل کاراکترهای نامرئی
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
-                
-                // ۲. تبدیل به JSON
                 val xrayJson = JSONObject(cleanConfig)
                 
-                // ۳. تزریق TUN FD
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
@@ -84,15 +80,15 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // ۴. ساخت Payload به صورت رشته (طبق مستندات gobind)
-                val payloadObj = JSONObject()
+                // *** ساخت payload به صورت JSONObject (نه String) ***
+                val payload = JSONObject()
                     .put("xrayJson", xrayJson.toString())
                     .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
-                    .put("apiVersion", 1) // هاردکد کردن نسخه 1
+                    .put("apiVersion", 3) // نسخه 3 قطعا نیاز است
                     .put("method", "runXray")
-                    .put("payload", payloadObj.toString()) // <-- حتماً به صورت رشته پاس داده شود
+                    .put("payload", payload) // پاس دادن به صورت آبجکت
 
                 val responseText = LibXray.invoke(request.toString())
                 val response = JSONObject(responseText)
@@ -118,7 +114,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", 3).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
