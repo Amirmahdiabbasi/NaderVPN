@@ -77,8 +77,27 @@ class NaderVpnService : VpnService() {
                 vpnInterface = builder.establish()
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
                 
-                val xrayJson = prepareXrayConfig(configText)
-                XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
+                // *** اگر حالت HYBRID بود، ابتدا سایفون را در پروسه جداگانه اجرا می‌کنیم ***
+                if (settingsStore.mode == "HYBRID") {
+                    val psiphonIntent = Intent(this@NaderVpnService, PsiphonService::class.java)
+                    startService(psiphonIntent)
+                    // صبر می‌کنیم تا سایفون پورت خود را در فایل بنویسد
+                    var psiphonPort = 0
+                    for (i in 0..20) {
+                        kotlinx.coroutines.delay(500)
+                        val portFile = java.io.File(filesDir, "psiphon_port.txt")
+                        if (portFile.exists()) {
+                            psiphonPort = portFile.readText().trim().toIntOrNull() ?: 0
+                            if (psiphonPort > 0) break
+                        }
+                    }
+                    if (psiphonPort == 0) throw Exception("Psiphon failed to start in time")
+                    val xrayJson = prepareXrayConfig(configText, psiphonPort)
+                    XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
+                } else {
+                    val xrayJson = prepareXrayConfig(configText)
+                    XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
+                }
                 startStatsLoop()
                 updateNotification("متصل به: $currentConfigName", true)
                 sendStateBroadcast("CONNECTED")
@@ -92,7 +111,7 @@ class NaderVpnService : VpnService() {
         }
     }
 
-    private fun prepareXrayConfig(configText: String): String {
+    private fun prepareXrayConfig(configText: String, psiphonPort: Int? = null): String {
         val xrayJson = try { JSONObject(configText.trim()) } catch (e: Exception) { JSONObject() }
         val dnsList = JSONArray()
         settingsStore.dnsServers.split(",").forEach { dnsList.put(it.trim()) }
@@ -112,6 +131,21 @@ class NaderVpnService : VpnService() {
         if (settingsStore.bypassIran) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "direct"); put("ip", JSONArray().apply { put("geoip:ir") }); put("domain", JSONArray().apply { put("geosite:category-ir") }) }) }
         if (settingsStore.bypassLan) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "direct"); put("ip", JSONArray().apply { put("geoip:private") }); put("domain", JSONArray().apply { put("geosite:private") }) }) }
         routing.put("rules", rules)
+
+        if (psiphonPort != null) {
+            outbounds.put(org.json.JSONObject().apply {
+                put("protocol", "socks")
+                put("tag", "psiphon-proxy")
+                put("settings", org.json.JSONObject().apply {
+                    put("servers", JSONArray().apply {
+                        put(org.json.JSONObject().apply { put("address", "127.0.0.1"); put("port", psiphonPort) })
+                    })
+                })
+            })
+            routing.put("rules", JSONArray().apply {
+                put(org.json.JSONObject().apply { put("type", "field"); put("outboundTag", "psiphon-proxy"); put("network", "tcp,udp") })
+            })
+        }
         xrayJson.put("routing", routing)
         return xrayJson.toString()
     }
