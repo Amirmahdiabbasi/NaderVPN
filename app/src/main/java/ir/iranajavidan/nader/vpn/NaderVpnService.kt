@@ -63,9 +63,13 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\n", "").replace("\r", "").trim()
+                // ۱. پاکسازی کامل کاراکترهای نامرئی
+                val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
+                
+                // ۲. تبدیل به JSON
                 val xrayJson = JSONObject(cleanConfig)
                 
+                // ۳. تزریق TUN FD
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
@@ -80,15 +84,15 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** تنظیم apiVersion=3 و برگرداندن datDir ***
-                val payload = JSONObject()
+                // ۴. ساخت Payload به صورت رشته (طبق مستندات gobind)
+                val payloadObj = JSONObject()
                     .put("xrayJson", xrayJson.toString())
                     .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
-                    .put("apiVersion", 3) // نسخه 3 قطعاً مورد نیاز است
+                    .put("apiVersion", 1) // هاردکد کردن نسخه 1
                     .put("method", "runXray")
-                    .put("payload", payload)
+                    .put("payload", payloadObj.toString()) // <-- حتماً به صورت رشته پاس داده شود
 
                 val responseText = LibXray.invoke(request.toString())
                 val response = JSONObject(responseText)
@@ -114,7 +118,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", 3).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
