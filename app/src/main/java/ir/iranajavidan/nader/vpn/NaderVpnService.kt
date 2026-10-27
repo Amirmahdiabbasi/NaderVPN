@@ -34,6 +34,7 @@ class NaderVpnService : VpnService() {
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
     private lateinit var xrayEngine: XrayEngine
+    private var psiphonManager: PsiphonManager? = null
     private lateinit var settingsStore: SettingsStore
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -59,7 +60,7 @@ class NaderVpnService : VpnService() {
             try {
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
-                    .setMtu(if (settingsStore.enableFragment) 1300 else 1400)
+                    .setMtu(1400)
                     .addAddress("10.8.0.2", 32)
                     .addRoute("0.0.0.0", 0)
                     .addRoute("::", 0)
@@ -69,8 +70,11 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                val xrayJson = prepareXrayConfig(configText)
-                xrayEngine.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
+                if (settingsStore.mode == "PSIPHON") {
+                    startPsiphon(vpnInterface!!.fd)
+                } else {
+                    startXray(configText, vpnInterface!!.fd)
+                }
 
                 startStatsLoop()
                 updateNotification("نادر متصل است")
@@ -79,84 +83,45 @@ class NaderVpnService : VpnService() {
                 Log.e("NaderVPN", "خطا", e)
                 running.set(false)
                 scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
-                updateNotification("اتصال ناموفق: ${e.message}")
                 disconnectInternal()
             }
         }
     }
 
-    private fun prepareXrayConfig(configText: String): String {
+    private fun startXray(configText: String, fd: Int) {
+        // *** کتابخانه خودش TUN را مدیریت می‌کند، ما inbounds را تزریق نمی‌کنیم ***
         val xrayJson = try { JSONObject(configText.trim()) } catch (e: Exception) { JSONObject() }
         
-        // ۱. تنظیم دقیق DNS برای رفع مشکل تلگرام
-        xrayJson.put("dns", JSONObject().apply {
-            put("servers", JSONArray().apply { 
-                put("1.1.1.1"); put("8.8.8.8") 
-            })
-        })
+        xrayJson.put("dns", JSONObject().put("servers", JSONArray().apply { put("1.1.1.1"); put("8.8.8.8") }))
         
-        // ۲. تزریق Sniffing به صورت اجباری
-        val inbounds = xrayJson.optJSONArray("inbounds") ?: JSONArray()
-        for (i in 0 until inbounds.length()) {
-            val inbound = inbounds.getJSONObject(i)
-            if (inbound.optString("protocol") == "tun" || inbound.optString("protocol") == "socks") {
-                if (settingsStore.enableSniffing) {
-                    inbound.put("sniffing", JSONObject().apply {
-                        put("enabled", true)
-                        put("destOverride", JSONArray().apply { put("http"); put("tls"); put("quic") })
+        xrayEngine.start(xrayJson.toString(), fd) { stats -> broadcastStats(stats) }
+    }
+
+    private fun startPsiphon(fd: Int) {
+        psiphonManager = PsiphonManager(this, { port ->
+            Log.i("NaderVPN", "Psiphon proxy ready on $port")
+            
+            // ساختن یک کانفیگ Xray که کل ترافیک را به سایفون بفرستد
+            val dummyConfig = JSONObject().apply {
+                put("log", JSONObject().put("loglevel", "warning"))
+                put("dns", JSONObject().put("servers", JSONArray().apply { put("1.1.1.1") }))
+                put("outbounds", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("protocol", "socks")
+                        put("settings", JSONObject().put("servers", JSONArray().apply {
+                            put(JSONObject().put("address", "127.0.0.1").put("port", port))
+                        }))
                     })
-                }
-            }
-        }
-        xrayJson.put("inbounds", inbounds)
-
-        // ۳. تنظیم Routing
-        val routing = JSONObject().put("domainStrategy", settingsStore.domainStrategy)
-        val outbounds = xrayJson.optJSONArray("outbounds") ?: JSONArray()
-        var hasDirect = false; var hasBlock = false
-
-        for (i in 0 until outbounds.length()) {
-            val ob = outbounds.getJSONObject(i)
-            val tag = ob.optString("tag")
-            if (tag == "direct") {
-                hasDirect = true
-                ob.put("settings", JSONObject().put("domainStrategy", "UseIP"))
-            }
-            if (tag == "block") hasBlock = true
-
-            // اعمال Mux و Fragment روی کانفیگ اصلی
-            if (tag != "direct" && tag != "block") {
-                if (settingsStore.enableMux) {
-                    ob.put("mux", JSONObject().apply { put("enabled", true); put("concurrency", settingsStore.muxConcurrency) })
-                }
-                if (settingsStore.enableFragment) {
-                    val ss = ob.optJSONObject("streamSettings") ?: JSONObject()
-                    ss.put("fragment", JSONObject().apply {
-                        put("packets", "tlshello")
-                        put("length", settingsStore.fragmentLength.split("-").firstOrNull() ?: "100")
-                        put("interval", settingsStore.fragmentLength.split("-").lastOrNull() ?: "200")
-                    })
-                    ob.put("streamSettings", ss)
-                }
-            }
-        }
-
-        if (!hasDirect) outbounds.put(JSONObject().put("protocol", "freedom").put("tag", "direct").put("settings", JSONObject().put("domainStrategy", "UseIP")))
-        if (!hasBlock) outbounds.put(JSONObject().put("protocol", "blackhole").put("tag", "block"))
-
-        if (settingsStore.bypassLan) {
-            routing.put("rules", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("type", "field"); put("outboundTag", "direct")
-                    put("ip", JSONArray().apply { put("geoip:private"); put("geoip:ir") })
-                    put("domain", JSONArray().apply { put("geosite:private"); put("geosite:category-ir") })
                 })
-            })
-        }
-        
-        xrayJson.put("routing", routing)
-        xrayJson.put("outbounds", outbounds)
-        return xrayJson.toString()
+            }.toString()
+            
+            xrayEngine.start(dummyConfig, fd) { stats -> broadcastStats(stats) }
+            
+        }, { error ->
+            Log.e("NaderVPN", "Psiphon error: $error")
+        })
+
+        psiphonManager?.start(settingsStore.psiphonHost, settingsStore.psiphonPort)
     }
 
     private fun startStatsLoop() {
@@ -180,6 +145,8 @@ class NaderVpnService : VpnService() {
     private fun disconnectInternal() {
         scope.launch {
             xrayEngine.stop()
+            psiphonManager?.stop()
+            psiphonManager = null
             runCatching { vpnInterface?.close() }
             vpnInterface = null
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -189,6 +156,8 @@ class NaderVpnService : VpnService() {
 
     override fun onDestroy() {
         xrayEngine.stop()
+        psiphonManager?.stop()
+        psiphonManager = null
         runCatching { vpnInterface?.close() }
         vpnInterface = null
         running.set(false); scope.cancel(); super.onDestroy()

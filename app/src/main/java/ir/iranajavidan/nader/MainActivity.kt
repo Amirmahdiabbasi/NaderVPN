@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -28,7 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -211,7 +214,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestConnect() {
-        if (selectedConfig.value == null) { statusText.value = "ابتدا یک کانفیگ انتخاب کنید"; return }
+        if (settingsStore.mode == "XRAY" && selectedConfig.value == null) { 
+            statusText.value = "ابتدا یک کانفیگ انتخاب کنید"
+            return 
+        }
         isConnecting.value = true
         statusText.value = "در حال اتصال..."
         val intent = VpnService.prepare(this)
@@ -219,11 +225,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun connect() {
-        val config = selectedConfig.value ?: return
         statusText.value = "در حال اتصال..."
+        val configJson = selectedConfig.value?.jsonConfig ?: "{}"
         val intent = Intent(this, NaderVpnService::class.java).apply {
             action = NaderVpnService.ACTION_CONNECT
-            putExtra(NaderVpnService.EXTRA_CONFIG, config.jsonConfig)
+            putExtra(NaderVpnService.EXTRA_CONFIG, configJson)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
         isConnected.value = true; isConnecting.value = false; statusText.value = "متصل"
@@ -252,68 +258,85 @@ fun MainScreen(
     configName: String, downloadSpeed: String, uploadSpeed: String,
     onToggleConnection: () -> Unit, onOpenList: () -> Unit, onOpenSettings: () -> Unit, onOpenChannel: () -> Unit
 ) {
-    val bgColorStart = Color(0xFF14141A); val bgColorEnd = Color(0xFF0A0A0E)
-    val cardBg = Color(0xFF1E1E26); val accentTeal = Color(0xFF00E5FF)
+    val accentTeal = Color(0xFF00E5FF)
     val infiniteTransition = rememberInfiniteTransition()
     val scale by infiniteTransition.animateFloat(1f, if (isConnecting) 1.1f else 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse))
 
-    Box(modifier = modifier.fillMaxSize().background(Brush.verticalGradient(listOf(bgColorStart, bgColorEnd)))) {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(modifier = Modifier.height(30.dp))
-            Text("نادِر", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text("برای آزادی", fontSize = 15.sp, color = Color(0xFFFFBCC0), fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
-            Spacer(modifier = Modifier.height(40.dp))
+    // *** استفاده از عکس پس‌زمینه ***
+    Box(modifier = modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_image),
+            contentDescription = "Background",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        // یک لایه تیره روی عکس تا نوشته‌ها خوانا باشند
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f))) {
+            
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(modifier = Modifier.height(30.dp))
+                Text("نادِر", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text("برای آزادی", fontSize = 15.sp, color = Color(0xFFFFBCC0), fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+                Spacer(modifier = Modifier.height(40.dp))
 
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp).scale(scale)) {
-                if (isConnecting || isConnected) Box(modifier = Modifier.size(200.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(150.dp).clip(CircleShape).background(Color(0xFF1C1C24)).border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (isConnected) "🔓" else "🔒", fontSize = 45.sp, modifier = Modifier.alpha(if (isConnecting) 0.5f else 1f))
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(statusText, color = if (isConnected) accentTeal else Color.LightGray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp).scale(scale)) {
+                    if (isConnecting || isConnected) Box(modifier = Modifier.size(200.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(150.dp).clip(CircleShape).background(Color(0xFF1C1C24)).border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)) {
+                        
+                        // *** استفاده از عکس لوگو به جای آیکون قفل ***
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(
+                                painter = painterResource(id = R.drawable.logo_image),
+                                contentDescription = "Logo",
+                                modifier = Modifier.size(60.dp).clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(statusText, color = if (isConnected) accentTeal else Color.LightGray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(30.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onToggleConnection, modifier = Modifier.weight(1f).height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isConnected) Color(0xFFCF6679) else accentTeal)) {
-                    Text(if (isConnecting) "صبر..." else if (isConnected) "قطع" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                Spacer(modifier = Modifier.height(30.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = onToggleConnection, modifier = Modifier.weight(1f).height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isConnected) Color(0xFFCF6679) else accentTeal)) {
+                        Text(if (isConnecting) "صبر..." else if (isConnected) "قطع" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                    }
+                    OutlinedButton(onClick = onOpenList, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) {
+                        Text("لیست", fontSize = 14.sp)
+                    }
+                    OutlinedButton(onClick = onOpenSettings, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) {
+                        Text("⚙️", fontSize = 16.sp)
+                    }
                 }
-                OutlinedButton(onClick = onOpenList, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) {
-                    Text("لیست", fontSize = 14.sp)
-                }
-                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) {
-                    Text("⚙️", fontSize = 16.sp)
-                }
-            }
 
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("دانلود", downloadSpeed, "MB/s", accentTeal, Modifier.weight(1f))
-                StatCard("آپلود", uploadSpeed, "MB/s", Color(0xFFE040FB), Modifier.weight(1f))
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-            Card(colors = CardDefaults.cardColors(containerColor = cardBg), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("کانفیگ:", color = Color.Gray, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(configName, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatCard("دانلود", downloadSpeed, "MB/s", accentTeal, Modifier.weight(1f))
+                    StatCard("آپلود", uploadSpeed, "MB/s", Color(0xFFE040FB), Modifier.weight(1f))
                 }
-            }
 
-            Spacer(modifier = Modifier.weight(1f))
-            TextButton(onClick = onOpenChannel) { Text("ورود به کانال ایران جاویدان", color = Color(0xFF64B5F6), fontSize = 13.sp) }
-            Text("نسخه جامع و آزاد - حماسی نادر", fontSize = 10.sp, color = Color.DarkGray)
-            Spacer(modifier = Modifier.height(15.dp))
+                Spacer(modifier = Modifier.height(20.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xE61E1E26)), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("کانفیگ:", color = Color.Gray, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(configName, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+                TextButton(onClick = onOpenChannel) { Text("ورود به کانال ایران جاویدان", color = Color(0xFF64B5F6), fontSize = 13.sp) }
+                Text("نسخه جامع و آزاد - حماسی نادر", fontSize = 10.sp, color = Color.DarkGray)
+                Spacer(modifier = Modifier.height(15.dp))
+            }
         }
     }
 }
 
 @Composable
 fun StatCard(title: String, value: String, unit: String, color: Color, modifier: Modifier = Modifier) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(16.dp), modifier = modifier.height(85.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xE61E1E26)), shape = RoundedCornerShape(16.dp), modifier = modifier.height(85.dp)) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, fontSize = 11.sp, color = Color.Gray)
             Spacer(modifier = Modifier.height(4.dp))
