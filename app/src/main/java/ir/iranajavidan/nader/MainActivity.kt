@@ -170,7 +170,27 @@ class MainActivity : ComponentActivity() {
                                 onAddFromClipboard = { val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; val clip = clipboard.primaryClip; if (clip != null && clip.itemCount > 0) processNewConfig(clip.getItemAt(0).text.toString().trim()) },
                                 onAddFromSubscription = { showSubDialog.value = true },
                                 onAddFromQR = { val options = ScanOptions().apply { setDesiredBarcodeFormats(ScanOptions.QR_CODE); setPrompt("کد QR را در کادر قرار دهید"); setBeepEnabled(false); setOrientationLocked(false) }; qrScannerLauncher.launch(options) },
-                                onPingAll = { scope.launch { snackbarHostState.showSnackbar("در حال پینگ همه کانفیگ‌ها..."); configs.value.forEach { config -> val ping = XrayCore.measurePing(config.jsonConfig); if (ping > 0) configManager.updatePing(config.id, ping); loadConfigs() }; snackbarHostState.showSnackbar("پینگ گروهی تمام شد") } },
+                                onPingAll = { scope.launch { 
+                                    snackbarHostState.showSnackbar("در حال پینگ همه کانفیگ‌ها...")
+                                    var bestConfig: VpnConfig? = null
+                                    var bestPing = Long.MAX_VALUE
+                                    
+                                    configs.value.forEach { config -> 
+                                        val ping = XrayCore.measurePing(config.jsonConfig)
+                                        if (ping > 0) {
+                                            configManager.updatePing(config.id, ping)
+                                            if (ping < bestPing) { bestPing = ping; bestConfig = config }
+                                        }
+                                    }
+                                    loadConfigs()
+                                    
+                                    if (bestConfig != null) {
+                                        selectedConfig.value = bestConfig
+                                        snackbarHostState.showSnackbar("بهترین سرور (${bestPing}ms) انتخاب شد!")
+                                    } else {
+                                        snackbarHostState.showSnackbar("هیچ سرور سالمی پیدا نشد")
+                                    }
+                                } },
                                 onOpenLogs = { currentScreen.value = Screen.Logs }
                             )
                             
