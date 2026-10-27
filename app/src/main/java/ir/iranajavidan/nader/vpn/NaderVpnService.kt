@@ -63,10 +63,11 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                // پاکسازی نهایی کاراکترهای نامرئی
+                // تمیز کردن کاراکترهای نامرئی
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").trim()
-                val xrayJson = try { JSONObject(cleanConfig) } catch (e: Exception) { throw Exception("فرمت JSON معتبر نیست") }
                 
+                // استفاده از JSONObject برای تزریق fd به شکل بسیار امن
+                val xrayJson = JSONObject(cleanConfig)
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
@@ -81,8 +82,11 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
+                // استفاده از نسخه API که خود کتابخانه اعلام می‌کند
+                val apiVersion = LibXray.LibXrayAPIVersion
+
                 val request = JSONObject()
-                    .put("apiVersion", 1) // هاردکد کردن نسخه 1 برای جلوگیری از خطای منفی یک
+                    .put("apiVersion", apiVersion)
                     .put("method", "runXray")
                     .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
 
@@ -110,7 +114,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", LibXray.LibXrayAPIVersion).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
