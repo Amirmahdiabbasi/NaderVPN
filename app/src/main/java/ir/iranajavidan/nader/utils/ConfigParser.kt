@@ -8,7 +8,8 @@ import org.json.JSONObject
 object ConfigParser {
     fun parseLinkToJson(link: String): String? {
         return try {
-            val t = link.trim()
+            // پاک کردن کاراکترهای نامرئی (BOM) که باعث خطای line 1 می‌شوند
+            val t = link.replace("\uFEFF", "").trim()
             when {
                 t.startsWith("vless://") -> parseVless(t)
                 t.startsWith("vmess://") -> parseVmess(t)
@@ -20,28 +21,40 @@ object ConfigParser {
 
     private fun parseVless(link: String): String {
         val uri = Uri.parse(link)
-        val uuid = uri.userInfo ?: ""
-        val host = uri.host ?: ""
-        val port = if (uri.port != -1) uri.port else 443
         val q = uri.queryParameterNames.associateWith { uri.getQueryParameter(it) }
         
-        val user = JSONObject().put("id", uuid).put("encryption", "none")
-        if (q["flow"] != null) user.put("flow", q["flow"])
+        val user = JSONObject().put("id", uri.userInfo ?: "").put("encryption", "none")
+        if (q["flow"] != null && q["flow"]!!.isNotEmpty()) user.put("flow", q["flow"])
         
-        val vnext = JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
-        val stream = JSONObject().put("network", q["type"] ?: "tcp").put("security", q["security"] ?: "none")
+        val vnext = JSONObject()
+            .put("address", uri.host ?: "")
+            .put("port", if (uri.port != -1) uri.port else 443)
+            .put("users", JSONArray().put(user))
+            
+        val stream = JSONObject()
+            .put("network", q["type"] ?: "tcp")
+            .put("security", q["security"] ?: "none")
         
         if (q["security"] == "reality") {
-            stream.put("realitySettings", JSONObject().put("serverName", q["sni"] ?: "").put("fingerprint", q["fp"] ?: "chrome").put("publicKey", q["pbk"] ?: "").put("shortId", q["sid"] ?: ""))
+            stream.put("realitySettings", JSONObject()
+                .put("serverName", q["sni"] ?: "")
+                .put("fingerprint", q["fp"] ?: "chrome")
+                .put("publicKey", q["pbk"] ?: "")
+                .put("shortId", q["sid"] ?: ""))
         } else if (q["security"] == "tls") {
             stream.put("tlsSettings", JSONObject().put("serverName", q["sni"] ?: ""))
         }
-        if (q["type"] == "ws") stream.put("wsSettings", JSONObject().put("path", q["path"] ?: "/").put("headers", JSONObject().put("Host", q["host"] ?: "")))
-        if (q["type"] == "grpc") stream.put("grpcSettings", JSONObject().put("serviceName", q["serviceName"] ?: ""))
+        
+        if (q["type"] == "ws") {
+            stream.put("wsSettings", JSONObject().put("path", q["path"] ?: "/").put("headers", JSONObject().put("Host", q["host"] ?: "")))
+        }
 
         return JSONObject()
             .put("log", JSONObject().put("loglevel", "warning"))
-            .put("outbounds", JSONArray().put(JSONObject().put("protocol", "vless").put("settings", JSONObject().put("vnext", JSONArray().put(vnext))).put("streamSettings", stream)))
+            .put("outbounds", JSONArray().put(JSONObject()
+                .put("protocol", "vless")
+                .put("settings", JSONObject().put("vnext", JSONArray().put(vnext)))
+                .put("streamSettings", stream)))
             .toString()
     }
 
@@ -54,11 +67,16 @@ object ConfigParser {
         val vnext = JSONObject().put("address", j.optString("add")).put("port", j.optInt("port", 443)).put("users", JSONArray().put(user))
         val stream = JSONObject().put("network", j.optString("net", "tcp")).put("security", if (j.optString("tls") == "tls") "tls" else "none")
         
-        if (j.optString("net") == "ws") stream.put("wsSettings", JSONObject().put("path", j.optString("path", "/")).put("headers", JSONObject().put("Host", j.optString("host", ""))))
+        if (j.optString("net") == "ws") {
+            stream.put("wsSettings", JSONObject().put("path", j.optString("path", "/")).put("headers", JSONObject().put("Host", j.optString("host", ""))))
+        }
 
         return JSONObject()
             .put("log", JSONObject().put("loglevel", "warning"))
-            .put("outbounds", JSONArray().put(JSONObject().put("protocol", "vmess").put("settings", JSONObject().put("vnext", JSONArray().put(vnext))).put("streamSettings", stream)))
+            .put("outbounds", JSONArray().put(JSONObject()
+                .put("protocol", "vmess")
+                .put("settings", JSONObject().put("vnext", JSONArray().put(vnext)))
+                .put("streamSettings", stream)))
             .toString()
     }
 }
