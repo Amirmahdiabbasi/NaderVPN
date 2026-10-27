@@ -15,9 +15,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import libv2ray.Libv2ray // پکیج استاندارد libv2ray
-import org.json.JSONArray
-import org.json.JSONObject
+import libv2ray.Libv2ray
+import libv2ray.CoreController
+import libv2ray.CoreCallbackHandler
 import java.util.concurrent.atomic.AtomicBoolean
 
 class NaderVpnService : VpnService() {
@@ -32,6 +32,7 @@ class NaderVpnService : VpnService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
+    private var coreController: CoreController? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -51,6 +52,7 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
             try {
+                // ۱. ساخت TUN
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
                     .setMtu(1500)
@@ -63,39 +65,28 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
-                val xrayJson = JSONObject(cleanConfig)
-                
-                val newInbounds = JSONArray()
-                newInbounds.put(JSONObject().apply {
-                    put("protocol", "tun")
-                    put("settings", JSONObject().apply {
-                        put("mtu", 1500)
-                        put("fd", vpnInterface!!.fd)
-                    })
-                })
-                xrayJson.put("inbounds", newInbounds)
+                // ۲. آماده‌سازی اولیه هسته
+                Libv2ray.initCoreEnv(filesDir.absolutePath, "")
 
-                val env = xrayJson.optJSONObject("env") ?: JSONObject()
-                env.put("xray.tun.fd", vpnInterface!!.fd)
-                xrayJson.put("env", env)
-
-                // ساخت Payload طبق استاندارد libv2ray
-                val payload = JSONObject()
-                    .put("xrayJson", xrayJson.toString())
-                    .put("datDir", filesDir.absolutePath)
-
-                val request = JSONObject()
-                    .put("apiVersion", 1) 
-                    .put("method", "runXray")
-                    .put("payload", payload.toString()) 
-
-                val responseText = Libv2ray.invoke(request.toString())
-                val response = JSONObject(responseText)
-                
-                if (!response.optBoolean("success", false)) {
-                    throw Exception("Xray Error: ${response.optString("error", "Unknown")}")
+                // ۳. تعریف Callback برای دریافت وضعیت
+                val callback = object : CoreCallbackHandler {
+                    override fun onEmitStatus(code: Long, message: String) {
+                        Log.d("NaderVPN", "Core Status: $code - $message")
+                    }
+                    override fun onEmitStats(stats: String) {
+                        // اینجا می‌توانیم آمار مصرف را در آینده دریافت کنیم
+                    }
                 }
+
+                // ۴. ساخت کنترلر
+                coreController = Libv2ray.newCoreController(callback)
+
+                // ۵. پاکسازی کاراکترهای نامرئی از JSON
+                val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
+
+                // ۶. اجرای هسته (متد startLoop خودش fd را می‌گیرد و tun را می‌سازد)
+                coreController?.startLoop(cleanConfig, vpnInterface!!.fd)
+
                 updateNotification("نادر متصل است")
 
             } catch (e: Exception) {
@@ -114,7 +105,8 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                Libv2ray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
+                coreController?.stopLoop()
+                coreController = null
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -128,6 +120,8 @@ class NaderVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        runCatching { coreController?.stopLoop() }
+        coreController = null
         runCatching { vpnInterface?.close() }
         vpnInterface = null
         running.set(false)
