@@ -19,19 +19,24 @@ object XrayCore {
             try {
                 Seq.setContext(context.applicationContext)
                 val assetPath = context.getDir("assets", Context.MODE_PRIVATE).absolutePath
-                // مقداردهی اولیه دقیق
                 Libv2ray.initCoreEnv(assetPath, "nader_device_v1")
                 copyAssetsTo(context, File(assetPath))
                 Log.i("XrayCore", "✅ Core initialized successfully")
             } catch (e: Throwable) {
                 Log.e("XrayCore", "❌ Init failed", e)
-                isInitialized.set(false) // اجازه تلاش مجدد
+                isInitialized.set(false)
             }
         }
     }
 
     fun start(xrayJson: String, tunFd: Int, onStats: (String) -> Unit): Boolean {
         return try {
+            // اعتبارسنجی سخت‌گیرانه قبل از ارسال به هسته
+            val jsonObj = JSONObject(xrayJson)
+            if (!jsonObj.has("outbounds") || jsonObj.getJSONArray("outbounds").length() == 0) {
+                throw Exception("کانفیگ دارای بخش outbounds نیست.")
+            }
+
             if (coreController == null) {
                 val callback = object : CoreCallbackHandler {
                     override fun onEmitStatus(code: Long, message: String?): Long {
@@ -44,7 +49,6 @@ object XrayCore {
                 }
                 coreController = Libv2ray.newCoreController(callback)
             }
-            // اجرای هسته
             coreController?.startLoop(xrayJson, tunFd)
             Log.i("XrayCore", "✅ Core started on fd: $tunFd")
             true
@@ -55,12 +59,7 @@ object XrayCore {
     }
 
     fun stop() {
-        try {
-            coreController?.stopLoop()
-            Log.i("XrayCore", "🛑 Core stopped")
-        } catch (e: Throwable) {
-            Log.e("XrayCore", "Stop failed", e)
-        }
+        try { coreController?.stopLoop(); Log.i("XrayCore", "🛑 Core stopped") } catch (e: Throwable) {}
         coreController = null
     }
 
@@ -68,15 +67,13 @@ object XrayCore {
         return try { coreController?.queryAllOutboundTrafficStats() } catch (e: Throwable) { null }
     }
 
-    // *** تابع پینگ جنگی (مدیریت کامل خطاهای Native) ***
     fun measurePing(configJson: String): Long {
         return try {
             if (configJson.isBlank()) return -1L
             val cleanJson = configJson.replace("\uFEFF", "").replace("\u200B", "").replace("\n", "").replace("\r", "").trim()
-            // اعتبارسنجی اولیه JSON
-            JSONObject(cleanJson)
+            val jsonObj = JSONObject(cleanJson)
+            if (!jsonObj.has("outbounds") || jsonObj.getJSONArray("outbounds").length() == 0) return -1L
             
-            // اجرای پینگ با تایم‌اوت
             val delay = Libv2ray.measureOutboundDelay(cleanJson, "https://www.google.com")
             if (delay < 0) -1L else delay
         } catch (e: Throwable) {

@@ -60,39 +60,27 @@ class NaderVpnService : VpnService() {
     private fun connect(configText: String) {
         if (running.compareAndSet(false, true).not()) return
         
-        // ۱. ایجاد TUN با تنظیمات استاندارد
         try {
             createNotificationChannel()
             startForeground(NOTIFICATION_ID, notification("در حال اتصال...", true))
             sendStateBroadcast("CONNECTING")
-        } catch (e: Throwable) {
-            Log.e("NaderVPN", "Foreground start error", e)
-        }
+        } catch (e: Throwable) {}
 
         scope.launch {
             try {
-                // ۲. ساخت Tun (MTU و DNS)
                 val builder = Builder()
-                    .setSession("Nader VPN")
-                    .setMtu(1400)
-                    .addAddress("10.8.0.2", 32)
-                    .addRoute("0.0.0.0", 0)
-                    .addRoute("::", 0)
+                    .setSession("Nader VPN").setMtu(1400).addAddress("10.8.0.2", 32).addRoute("0.0.0.0", 0).addRoute("::", 0)
                     .addDnsServer(settingsStore.dnsServers.split(",").firstOrNull() ?: "1.1.1.1")
                     .addDisallowedApplication(packageName)
 
                 vpnInterface = builder.establish()
                 checkNotNull(vpnInterface) { "Unable to establish VPN interface" }
                 
-                // ۳. آماده‌سازی JSON نهایی (تزریق Sniffing و DNS)
                 val xrayJson = prepareXrayConfig(configText)
-                
-                // ۴. اجرای هسته
                 val isStarted = XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
                 
-                if (!isStarted) throw Exception("هسته Xray نتوانست اجرا شود. کانفیگ را بررسی کنید.")
+                if (!isStarted) throw Exception("هسته Xray نتوانست اجرا شود. کانفیگ نامعتبر است.")
 
-                // ۵. موفقیت
                 startStatsLoop()
                 updateNotification("متصل به: $currentConfigName", true)
                 sendStateBroadcast("CONNECTED")
@@ -113,21 +101,24 @@ class NaderVpnService : VpnService() {
         val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
         val xrayJson = try { JSONObject(cleanConfig) } catch (e: Throwable) { throw Exception("فرمت JSON نامعتبر است") }
         
-        // تزریق DNS
+        // پاکسازی کانفیگ‌های قبلی و تزریق DNS و Sniffing جدید
+        xrayJson.remove("inbounds") 
+        xrayJson.remove("dns")
+        
         val dnsList = JSONArray()
         settingsStore.dnsServers.split(",").forEach { dnsList.put(it.trim()) }
         xrayJson.put("dns", JSONObject().put("servers", dnsList))
         
-        // تزریق Sniffing
-        val inbounds = xrayJson.optJSONArray("inbounds") ?: JSONArray()
-        for (i in 0 until inbounds.length()) {
+        val inbounds = JSONArray()
+        inbounds.put(JSONObject().apply {
+            put("protocol", "tun")
+            put("settings", JSONObject().apply { put("mtu", 1400) })
             if (settingsStore.enableSniffing) {
-                inbounds.getJSONObject(i).put("sniffing", JSONObject().apply { put("enabled", true); put("destOverride", JSONArray().apply { put("http"); put("tls"); put("quic") }) })
+                put("sniffing", JSONObject().apply { put("enabled", true); put("destOverride", JSONArray().apply { put("http"); put("tls"); put("quic") }) })
             }
-        }
+        })
         xrayJson.put("inbounds", inbounds)
 
-        // تزریق Routing
         val routing = JSONObject().put("domainStrategy", settingsStore.domainStrategy)
         val rules = JSONArray()
         if (settingsStore.bypassAds) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "block"); put("domain", JSONArray().apply { put("geosite:category-ads-all") }) }) }
@@ -138,21 +129,11 @@ class NaderVpnService : VpnService() {
         return xrayJson.toString()
     }
 
-    private fun startStatsLoop() { 
-        scope.launch { 
-            while (running.get()) { 
-                try { XrayCore.getStats()?.let { broadcastStats(it) } } catch (e: Throwable) {}; 
-                kotlinx.coroutines.delay(1000) 
-            } 
-        } 
-    }
+    private fun startStatsLoop() { scope.launch { while (running.get()) { try { XrayCore.getStats()?.let { broadcastStats(it) } } catch (e: Throwable) {}; kotlinx.coroutines.delay(1000) } } }
     private fun broadcastStats(statsJson: String) { try { sendBroadcast(Intent(ACTION_STATS).apply { putExtra("data", statsJson) }) } catch (e: Throwable) {} }
     private fun sendStateBroadcast(state: String) { try { sendBroadcast(Intent(ACTION_STATE).apply { putExtra("state", state) }) } catch (e: Throwable) {} }
     
-    private fun disconnect() { 
-        if (running.compareAndSet(true, false).not()) return
-        disconnectInternal()
-    }
+    private fun disconnect() { if (running.compareAndSet(true, false).not()) return; disconnectInternal() }
 
     private fun disconnectInternal() { 
         sendStateBroadcast("DISCONNECTED")
