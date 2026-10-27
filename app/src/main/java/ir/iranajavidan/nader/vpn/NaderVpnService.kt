@@ -40,59 +40,85 @@ class NaderVpnService : VpnService() {
     private var currentConfigName = "نادر VPN"
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        settingsStore = SettingsStore(this)
-        XrayCore.init(this)
+        try {
+            settingsStore = SettingsStore(this)
+            XrayCore.init(this)
 
-        when (intent?.action) {
-            ACTION_CONNECT -> {
-                currentConfigName = intent.getStringExtra("config_name") ?: "نادر VPN"
-                connect(intent.getStringExtra(EXTRA_CONFIG) ?: "")
+            when (intent?.action) {
+                ACTION_CONNECT -> {
+                    currentConfigName = intent.getStringExtra("config_name") ?: "نادر VPN"
+                    connect(intent.getStringExtra(EXTRA_CONFIG) ?: "")
+                }
+                ACTION_DISCONNECT -> disconnect()
             }
-            ACTION_DISCONNECT -> disconnect()
+        } catch (e: Throwable) {
+            Log.e("NaderVPN", "Service start error", e)
         }
         return START_NOT_STICKY
     }
 
     private fun connect(configText: String) {
         if (running.compareAndSet(false, true).not()) return
-        createNotificationChannel()
-        startForeground(NOTIFICATION_ID, notification("در حال اتصال...", true))
-        sendStateBroadcast("CONNECTING")
+        
+        // ۱. ایجاد TUN با تنظیمات استاندارد
+        try {
+            createNotificationChannel()
+            startForeground(NOTIFICATION_ID, notification("در حال اتصال...", true))
+            sendStateBroadcast("CONNECTING")
+        } catch (e: Throwable) {
+            Log.e("NaderVPN", "Foreground start error", e)
+        }
 
         scope.launch {
             try {
+                // ۲. ساخت Tun (MTU و DNS)
                 val builder = Builder()
-                    .setSession("Nader VPN").setMtu(1400).addAddress("10.8.0.2", 32).addRoute("0.0.0.0", 0).addRoute("::", 0)
+                    .setSession("Nader VPN")
+                    .setMtu(1400)
+                    .addAddress("10.8.0.2", 32)
+                    .addRoute("0.0.0.0", 0)
+                    .addRoute("::", 0)
                     .addDnsServer(settingsStore.dnsServers.split(",").firstOrNull() ?: "1.1.1.1")
                     .addDisallowedApplication(packageName)
 
                 vpnInterface = builder.establish()
-                check(vpnInterface != null) { "Unable to establish VPN interface" }
+                checkNotNull(vpnInterface) { "Unable to establish VPN interface" }
                 
+                // ۳. آماده‌سازی JSON نهایی (تزریق Sniffing و DNS)
                 val xrayJson = prepareXrayConfig(configText)
+                
+                // ۴. اجرای هسته
                 val isStarted = XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
                 
                 if (!isStarted) throw Exception("هسته Xray نتوانست اجرا شود. کانفیگ را بررسی کنید.")
 
+                // ۵. موفقیت
                 startStatsLoop()
                 updateNotification("متصل به: $currentConfigName", true)
                 sendStateBroadcast("CONNECTED")
-            } catch (e: Exception) {
-                Log.e("NaderVPN", "خطا", e)
+                
+            } catch (e: Throwable) {
+                Log.e("NaderVPN", "Connect error", e)
                 running.set(false)
                 sendStateBroadcast("FAILED")
-                scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
+                try {
+                    scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا در اتصال: ${e.message}", Toast.LENGTH_LONG).show() }
+                } catch (t: Throwable) {}
                 disconnectInternal()
             }
         }
     }
 
     private fun prepareXrayConfig(configText: String): String {
-        val xrayJson = try { JSONObject(configText.trim()) } catch (e: Exception) { throw Exception("فرمت JSON نامعتبر است") }
+        val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
+        val xrayJson = try { JSONObject(cleanConfig) } catch (e: Throwable) { throw Exception("فرمت JSON نامعتبر است") }
+        
+        // تزریق DNS
         val dnsList = JSONArray()
         settingsStore.dnsServers.split(",").forEach { dnsList.put(it.trim()) }
         xrayJson.put("dns", JSONObject().put("servers", dnsList))
         
+        // تزریق Sniffing
         val inbounds = xrayJson.optJSONArray("inbounds") ?: JSONArray()
         for (i in 0 until inbounds.length()) {
             if (settingsStore.enableSniffing) {
@@ -101,6 +127,7 @@ class NaderVpnService : VpnService() {
         }
         xrayJson.put("inbounds", inbounds)
 
+        // تزریق Routing
         val routing = JSONObject().put("domainStrategy", settingsStore.domainStrategy)
         val rules = JSONArray()
         if (settingsStore.bypassAds) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "block"); put("domain", JSONArray().apply { put("geosite:category-ads-all") }) }) }
@@ -111,34 +138,34 @@ class NaderVpnService : VpnService() {
         return xrayJson.toString()
     }
 
-    private fun startStatsLoop() { scope.launch { while (running.get()) { try { XrayCore.getStats()?.let { broadcastStats(it) } } catch (e: Exception) {}; kotlinx.coroutines.delay(1000) } } }
-    private fun broadcastStats(statsJson: String) { try { sendBroadcast(Intent(ACTION_STATS).apply { putExtra("data", statsJson) }) } catch (e: Exception) {} }
-    private fun sendStateBroadcast(state: String) { try { sendBroadcast(Intent(ACTION_STATE).apply { putExtra("state", state) }) } catch (e: Exception) {} }
+    private fun startStatsLoop() { 
+        scope.launch { 
+            while (running.get()) { 
+                try { XrayCore.getStats()?.let { broadcastStats(it) } } catch (e: Throwable) {}; 
+                kotlinx.coroutines.delay(1000) 
+            } 
+        } 
+    }
+    private fun broadcastStats(statsJson: String) { try { sendBroadcast(Intent(ACTION_STATS).apply { putExtra("data", statsJson) }) } catch (e: Throwable) {} }
+    private fun sendStateBroadcast(state: String) { try { sendBroadcast(Intent(ACTION_STATE).apply { putExtra("state", state) }) } catch (e: Throwable) {} }
     
     private fun disconnect() { 
         if (running.compareAndSet(true, false).not()) return
-        sendStateBroadcast("DISCONNECTED")
-        scope.launch { 
-            XrayCore.stop()
-            runCatching { vpnInterface?.close() }
-            vpnInterface = null
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-        } 
+        disconnectInternal()
     }
 
     private fun disconnectInternal() { 
         sendStateBroadcast("DISCONNECTED")
         scope.launch { 
             XrayCore.stop()
-            runCatching { vpnInterface?.close() }
+            try { vpnInterface?.close() } catch (e: Throwable) {}
             vpnInterface = null
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Throwable) {}
             stopSelf()
         } 
     }
 
-    override fun onDestroy() { XrayCore.stop(); runCatching { vpnInterface?.close() }; vpnInterface = null; running.set(false); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { XrayCore.stop(); try { vpnInterface?.close() } catch (e: Throwable) {}; vpnInterface = null; running.set(false); scope.cancel(); super.onDestroy() }
     override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
 
     private fun createNotificationChannel() {
