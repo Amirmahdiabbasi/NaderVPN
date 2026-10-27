@@ -80,23 +80,18 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** روش جدید: همه چیز به صورت JSONObject ***
-                val payload = JSONObject()
-                payload.put("xrayJson", xrayJson) // به صورت آبجکت، نه رشته
-                payload.put("datDir", filesDir.absolutePath)
+                // *** جادوی نهایی: فقط xrayJson و به صورت رشته ***
+                val payloadObj = JSONObject()
+                    .put("xrayJson", xrayJson.toString())
 
                 val request = JSONObject()
-                request.put("apiVersion", LibXray.LibXrayAPIVersion) // استفاده از نسخه خود کتابخانه
-                request.put("method", "runXray")
-                request.put("payload", payload) // به صورت آبجکت
+                    .put("apiVersion", 3) 
+                    .put("method", "runXray")
+                    .put("payload", payloadObj.toString()) // <-- پاس دادن به صورت String
 
-                val requestString = request.toString()
-                Log.d("NaderVPN", "Sending Request: $requestString")
-
-                val responseText = LibXray.invoke(requestString)
-                Log.d("NaderVPN", "Response: $responseText")
-                
+                val responseText = LibXray.invoke(request.toString())
                 val response = JSONObject(responseText)
+                
                 if (!response.optBoolean("success", false)) {
                     throw Exception("Xray Error: ${response.optString("error", "Unknown")}")
                 }
@@ -118,7 +113,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", LibXray.LibXrayAPIVersion).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", 3).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
