@@ -26,6 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
@@ -57,12 +58,10 @@ enum class Screen { Splash, Main, List, Settings, AppList, EditConfig, Logs, Abo
 class MainActivity : ComponentActivity() {
     private lateinit var configManager: ConfigManager
     private lateinit var settingsStore: SettingsStore
-    
     private var currentScreen = mutableStateOf(Screen.Splash)
     private var configs = mutableStateOf<List<VpnConfig>>(emptyList())
     private var selectedConfig = mutableStateOf<VpnConfig?>(null)
     private var configToEdit = mutableStateOf<VpnConfig?>(null)
-    
     private var isConnected = mutableStateOf(false)
     private var isConnecting = mutableStateOf(false)
     private var statusText = mutableStateOf("برای اتصال لمس کنید")
@@ -104,8 +103,14 @@ class MainActivity : ComponentActivity() {
                 }
                 NaderVpnService.ACTION_STATE -> {
                     val state = intent.getStringExtra("state")
-                    if (state == "CONNECTED") { isConnecting.value = true; statusText.value = "در حال اتصال..." }
-                    else if (state == "DISCONNECTED") { isConnected.value = false; isConnecting.value = false; statusText.value = "برای اتصال لمس کنید" }
+                    when (state) {
+                        "CONNECTED" -> { isConnected.value = true; isConnecting.value = false; statusText.value = "متصل" }
+                        "CONNECTING" -> { isConnected.value = false; isConnecting.value = true; statusText.value = "در حال اتصال..." }
+                        "DISCONNECTED", "FAILED" -> { 
+                            isConnected.value = false; isConnecting.value = false; statusText.value = "برای اتصال لمس کنید"
+                            downloadSpeed.value = "0.0"; uploadSpeed.value = "0.0"; lastDownlink = 0L; lastUplink = 0L; lastTime = 0L
+                        }
+                    }
                 }
             }
         }
@@ -126,7 +131,6 @@ class MainActivity : ComponentActivity() {
             val snackbarHostState = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
             val systemDark = isSystemInDarkTheme()
-            
             val colorScheme = when (settingsStore.themeMode) {
                 "LIGHT" -> lightColorScheme()
                 "SYSTEM" -> if (systemDark) darkColorScheme() else lightColorScheme()
@@ -136,7 +140,6 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = colorScheme) {
                     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, containerColor = colorScheme.background) { padding ->
-                        
                         when (currentScreen.value) {
                             Screen.Splash -> SplashScreen { currentScreen.value = Screen.Main }
                             
@@ -145,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                 isConnected = isConnected.value, isConnecting = isConnecting.value, statusText = statusText.value,
                                 configName = selectedConfig.value?.name ?: "هیچ کانفیگی انتخاب نشده",
                                 downloadSpeed = downloadSpeed.value, uploadSpeed = uploadSpeed.value,
-                                onToggleConnection = { if (isConnected.value) disconnect() else requestConnect() },
+                                onToggleConnection = { if (isConnected.value) disconnect() else if (isConnecting.value) cancelConnect() else requestConnect() },
                                 onOpenList = { currentScreen.value = Screen.List },
                                 onOpenSettings = { currentScreen.value = Screen.Settings },
                                 onOpenChannel = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan"))) }
@@ -155,57 +158,35 @@ class MainActivity : ComponentActivity() {
                                 configs = configs.value,
                                 onConfigSelect = { config -> selectedConfig.value = config; currentScreen.value = Screen.Main; scope.launch { snackbarHostState.showSnackbar("کانفیگ ${config.name} انتخاب شد") } },
                                 onConfigDelete = { config -> configManager.deleteConfig(config.id); loadConfigs() },
-                                onPingTest = { config -> scope.launch { val ping = XrayCore.measurePing(config.jsonConfig); configManager.updatePing(config.id, ping); loadConfigs() } },
+                                onPingTest = { config -> scope.launch { 
+                                    val ping = XrayCore.measurePing(config.jsonConfig)
+                                    if(ping > 0) configManager.updatePing(config.id, ping) else scope.launch { snackbarHostState.showSnackbar("پینگ ناموفق بود") }
+                                    loadConfigs() 
+                                } },
                                 onConfigExport = { config -> val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; clipboard.setPrimaryClip(ClipData.newPlainText("Config", config.jsonConfig)); scope.launch { snackbarHostState.showSnackbar("کانفیگ کپی شد") } },
                                 onConfigEdit = { config -> configToEdit.value = config; currentScreen.value = Screen.EditConfig },
                                 onBack = { currentScreen.value = Screen.Main },
                                 onAddFromClipboard = { val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; val clip = clipboard.primaryClip; if (clip != null && clip.itemCount > 0) processNewConfig(clip.getItemAt(0).text.toString().trim()) },
                                 onAddFromSubscription = { showSubDialog.value = true },
                                 onAddFromQR = { val options = ScanOptions().apply { setDesiredBarcodeFormats(ScanOptions.QR_CODE); setPrompt("کد QR را در کادر قرار دهید"); setBeepEnabled(false); setOrientationLocked(false) }; qrScannerLauncher.launch(options) },
-                                onPingAll = { scope.launch { snackbarHostState.showSnackbar("در حال پینگ همه کانفیگ‌ها..."); configs.value.forEach { config -> val ping = XrayCore.measurePing(config.jsonConfig); configManager.updatePing(config.id, ping); loadConfigs() }; snackbarHostState.showSnackbar("پینگ گروهی تمام شد") } },
+                                onPingAll = { scope.launch { snackbarHostState.showSnackbar("در حال پینگ همه کانفیگ‌ها..."); configs.value.forEach { config -> val ping = XrayCore.measurePing(config.jsonConfig); if (ping > 0) configManager.updatePing(config.id, ping); loadConfigs() }; snackbarHostState.showSnackbar("پینگ گروهی تمام شد") } },
                                 onOpenLogs = { currentScreen.value = Screen.Logs }
                             )
                             
                             Screen.Settings -> SettingsScreen(
-                                settings = settingsStore,
-                                onBack = { currentScreen.value = Screen.Main },
+                                settings = settingsStore, onBack = { currentScreen.value = Screen.Main },
                                 onSave = { settingsStore.save(); currentScreen.value = Screen.Main; scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") } },
                                 onOpenAppList = { currentScreen.value = Screen.AppList },
-                                onBackup = {
-                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("Backup", configManager.exportAllConfigsToJson()))
-                                    scope.launch { snackbarHostState.showSnackbar("بکاپ در کلیپ‌بورد کپی شد") }
-                                },
-                                onRestore = {
-                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = clipboard.primaryClip
-                                    if (clip != null && clip.itemCount > 0) {
-                                        val success = configManager.importConfigsFromJson(clip.getItemAt(0).text.toString())
-                                        if (success) { loadConfigs(); scope.launch { snackbarHostState.showSnackbar("بازیابی انجام شد") } }
-                                        else scope.launch { snackbarHostState.showSnackbar("فرمت بکاپ نامعتبر است") }
-                                    }
-                                },
+                                onBackup = { val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; clipboard.setPrimaryClip(ClipData.newPlainText("Backup", configManager.exportAllConfigsToJson())); scope.launch { snackbarHostState.showSnackbar("بکاپ کپی شد") } },
+                                onRestore = { val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; val clip = clipboard.primaryClip; if (clip != null && clip.itemCount > 0) { val success = configManager.importConfigsFromJson(clip.getItemAt(0).text.toString()); if (success) { loadConfigs(); scope.launch { snackbarHostState.showSnackbar("بازیابی شد") } } else scope.launch { snackbarHostState.showSnackbar("فرمت نامعتبر") } } },
                                 onOpenAbout = { currentScreen.value = Screen.About }
                             )
                             
-                            Screen.AppList -> AppListScreen(
-                                apps = installedApps.value, selectedApps = settingsStore.bypassAppsList,
-                                onAppToggle = { pkg -> val newSet = settingsStore.bypassAppsList.toMutableSet(); if (newSet.contains(pkg)) newSet.remove(pkg) else newSet.add(pkg); settingsStore.bypassAppsList = newSet; settingsStore.save() },
-                                onBack = { currentScreen.value = Screen.Settings }
-                            )
+                            Screen.AppList -> AppListScreen(apps = installedApps.value, selectedApps = settingsStore.bypassAppsList, onAppToggle = { pkg -> val newSet = settingsStore.bypassAppsList.toMutableSet(); if (newSet.contains(pkg)) newSet.remove(pkg) else newSet.add(pkg); settingsStore.bypassAppsList = newSet; settingsStore.save() }, onBack = { currentScreen.value = Screen.Settings })
                             
-                            Screen.EditConfig -> {
-                                configToEdit.value?.let { config ->
-                                    ConfigEditScreen(
-                                        config = config,
-                                        onSave = { newJson -> val updatedConfig = config.copy(jsonConfig = newJson); configManager.saveConfig(updatedConfig); if (selectedConfig.value?.id == updatedConfig.id) selectedConfig.value = updatedConfig; loadConfigs(); currentScreen.value = Screen.List; scope.launch { snackbarHostState.showSnackbar("کانفیگ ویرایش شد") } },
-                                        onBack = { currentScreen.value = Screen.List }
-                                    )
-                                }
-                            }
+                            Screen.EditConfig -> configToEdit.value?.let { config -> ConfigEditScreen(config = config, onSave = { newJson -> val updatedConfig = config.copy(jsonConfig = newJson); configManager.saveConfig(updatedConfig); if (selectedConfig.value?.id == updatedConfig.id) selectedConfig.value = updatedConfig; loadConfigs(); currentScreen.value = Screen.List; scope.launch { snackbarHostState.showSnackbar("ویرایش شد") } }, onBack = { currentScreen.value = Screen.List }) }
                             
                             Screen.Logs -> LogScreen(onBack = { currentScreen.value = Screen.List })
-                            
                             Screen.About -> AboutScreen(onBack = { currentScreen.value = Screen.Settings })
                         }
                     }
@@ -216,11 +197,7 @@ class MainActivity : ComponentActivity() {
 
     private fun loadInstalledApps(context: Context): List<Pair<String, String>> {
         val pm = context.packageManager
-        val apps = pm.getInstalledPackages(0)
-        return apps.mapNotNull { pkgInfo ->
-            val appInfo = pkgInfo.applicationInfo ?: return@mapNotNull null
-            pkgInfo.packageName to pm.getApplicationLabel(appInfo).toString()
-        }.sortedBy { it.second.lowercase() }
+        return pm.getInstalledPackages(0).mapNotNull { pkgInfo -> val appInfo = pkgInfo.applicationInfo ?: return@mapNotNull null; pkgInfo.packageName to pm.getApplicationLabel(appInfo).toString() }.sortedBy { it.second.lowercase() }
     }
 
     private fun processNewConfig(rawText: String) {
@@ -237,6 +214,7 @@ class MainActivity : ComponentActivity() {
     private fun formatSpeed(bytesPerSec: Double): String = when { bytesPerSec > 1048576 -> String.format(Locale.US, "%.2f", bytesPerSec / 1048576); bytesPerSec > 1024 -> String.format(Locale.US, "%.2f", bytesPerSec / 1024); else -> String.format(Locale.US, "%.0f", bytesPerSec) }
     private fun requestConnect() { if (selectedConfig.value == null) { statusText.value = "ابتدا یک کانفیگ انتخاب کنید"; return }; isConnecting.value = true; statusText.value = "در حال اتصال..."; val intent = VpnService.prepare(this); if (intent != null) vpnPermission.launch(intent) else connect() }
     private fun connect() { statusText.value = "در حال اتصال..."; isConnecting.value = true; val intent = Intent(this, NaderVpnService::class.java).apply { action = NaderVpnService.ACTION_CONNECT; putExtra(NaderVpnService.EXTRA_CONFIG, selectedConfig.value?.jsonConfig ?: "{}"); putExtra("config_name", selectedConfig.value?.name) }; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent) }
+    private fun cancelConnect() { statusText.value = "لغو شد"; isConnecting.value = false; val intent = Intent(this, NaderVpnService::class.java).apply { action = NaderVpnService.ACTION_DISCONNECT }; startService(intent) }
     private fun disconnect() { statusText.value = "در حال قطع..."; val intent = Intent(this, NaderVpnService::class.java).apply { action = NaderVpnService.ACTION_DISCONNECT }; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startService(intent) else startService(intent); downloadSpeed.value = "0.0"; uploadSpeed.value = "0.0"; lastDownlink = 0L; lastUplink = 0L; lastTime = 0L }
     override fun onDestroy() { super.onDestroy(); try { unregisterReceiver(statsReceiver) } catch (e: Exception) {} }
 }
@@ -246,30 +224,57 @@ fun MainScreen(modifier: Modifier = Modifier, isConnected: Boolean, isConnecting
     val accentTeal = Color(0xFF00E5FF)
     val infiniteTransition = rememberInfiniteTransition()
     val scale by infiniteTransition.animateFloat(1f, if (isConnecting) 1.1f else 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse))
+    
     Box(modifier = modifier.fillMaxSize()) {
         Image(painter = painterResource(id = R.drawable.bg_image), contentDescription = "Background", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f))) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))) {
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(30.dp))
                 Text("نادِر", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Text("برای آزادی", fontSize = 15.sp, color = Color(0xFFFFBCC0), fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+                
                 Spacer(modifier = Modifier.height(40.dp))
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp).scale(scale)) {
-                    if (isConnecting || isConnected) Box(modifier = Modifier.size(200.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(150.dp).clip(CircleShape).background(Color(0xFF1C1C24)).border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(painter = painterResource(id = R.drawable.logo_image), contentDescription = "Logo", modifier = Modifier.size(60.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(statusText, color = if (isConnected) accentTeal else Color.LightGray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
+                
+                // دایره مرکزی فقط با لوگو
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(180.dp).scale(scale)) {
+                    if (isConnecting || isConnected) Box(modifier = Modifier.size(180.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(140.dp).clip(CircleShape).background(Color(0xFF1C1C24)).border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)) {
+                        Image(painter = painterResource(id = R.drawable.logo_image), contentDescription = "Logo", modifier = Modifier.size(100.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                     }
                 }
+                
+                // نمایش وضعیت به صورت کوچک زیر دایره
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(statusText, color = if (isConnected) accentTeal else Color.LightGray, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
                 Spacer(modifier = Modifier.height(30.dp))
+                
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = onToggleConnection, modifier = Modifier.weight(1f).height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = if (isConnected) Color(0xFFCF6679) else accentTeal)) { Text(if (isConnecting) "صبر..." else if (isConnected) "قطع" else "اتصال", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black) }
+                    Button(
+                        onClick = onToggleConnection, 
+                        modifier = Modifier.weight(1f).height(55.dp), 
+                        shape = RoundedCornerShape(16.dp), 
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = when {
+                                isConnected -> Color(0xFFCF6679) // قرمز برای قطع
+                                isConnecting -> Color(0xFFFF9800) // نارنجی برای لغو
+                                else -> accentTeal // فیروزه‌ای برای اتصال
+                            }
+                        )
+                    ) { 
+                        Text(
+                            text = when {
+                                isConnected -> "قطع اتصال"
+                                isConnecting -> "لغو اتصال"
+                                else -> "اتصال"
+                            }, 
+                            fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.Black
+                        ) 
+                    }
                     OutlinedButton(onClick = onOpenList, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) { Text("لیست", fontSize = 14.sp) }
                     OutlinedButton(onClick = onOpenSettings, modifier = Modifier.height(55.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Color.DarkGray)) { Text("⚙️", fontSize = 16.sp) }
                 }
+                
                 Spacer(modifier = Modifier.height(20.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatCard("دانلود", downloadSpeed, "MB/s", accentTeal, Modifier.weight(1f))

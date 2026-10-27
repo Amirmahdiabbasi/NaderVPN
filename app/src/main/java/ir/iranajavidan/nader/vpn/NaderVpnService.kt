@@ -64,55 +64,31 @@ class NaderVpnService : VpnService() {
                 val builder = Builder()
                     .setSession("Nader VPN").setMtu(1400).addAddress("10.8.0.2", 32).addRoute("0.0.0.0", 0).addRoute("::", 0)
                     .addDnsServer(settingsStore.dnsServers.split(",").firstOrNull() ?: "1.1.1.1")
-
-                if (settingsStore.enablePerApp) {
-                    builder.addDisallowedApplication(packageName)
-                    settingsStore.bypassAppsList.forEach { pkg ->
-                        try { builder.addDisallowedApplication(pkg) } catch (e: Exception) { Log.e("NaderVPN", "App not found: $pkg") }
-                    }
-                } else {
-                    builder.addDisallowedApplication(packageName)
-                }
+                    .addDisallowedApplication(packageName)
 
                 vpnInterface = builder.establish()
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
                 
-                // *** اگر حالت HYBRID بود، ابتدا سایفون را در پروسه جداگانه اجرا می‌کنیم ***
-                if (settingsStore.mode == "HYBRID") {
-                    val psiphonIntent = Intent(this@NaderVpnService, PsiphonService::class.java)
-                    startService(psiphonIntent)
-                    // صبر می‌کنیم تا سایفون پورت خود را در فایل بنویسد
-                    var psiphonPort = 0
-                    for (i in 0..20) {
-                        kotlinx.coroutines.delay(500)
-                        val portFile = java.io.File(filesDir, "psiphon_port.txt")
-                        if (portFile.exists()) {
-                            psiphonPort = portFile.readText().trim().toIntOrNull() ?: 0
-                            if (psiphonPort > 0) break
-                        }
-                    }
-                    if (psiphonPort == 0) throw Exception("Psiphon failed to start in time")
-                    val xrayJson = prepareXrayConfig(configText, psiphonPort)
-                    XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
-                } else {
-                    val xrayJson = prepareXrayConfig(configText)
-                    XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
-                }
+                val xrayJson = prepareXrayConfig(configText)
+                val isStarted = XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
+                
+                if (!isStarted) throw Exception("هسته Xray نتوانست اجرا شود. کانفیگ را بررسی کنید.")
+
                 startStatsLoop()
                 updateNotification("متصل به: $currentConfigName", true)
                 sendStateBroadcast("CONNECTED")
             } catch (e: Exception) {
                 Log.e("NaderVPN", "خطا", e)
                 running.set(false)
-                scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
                 sendStateBroadcast("FAILED")
+                scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
                 disconnectInternal()
             }
         }
     }
 
-    private fun prepareXrayConfig(configText: String, psiphonPort: Int? = null): String {
-        val xrayJson = try { JSONObject(configText.trim()) } catch (e: Exception) { JSONObject() }
+    private fun prepareXrayConfig(configText: String): String {
+        val xrayJson = try { JSONObject(configText.trim()) } catch (e: Exception) { throw Exception("فرمت JSON نامعتبر است") }
         val dnsList = JSONArray()
         settingsStore.dnsServers.split(",").forEach { dnsList.put(it.trim()) }
         xrayJson.put("dns", JSONObject().put("servers", dnsList))
@@ -131,21 +107,6 @@ class NaderVpnService : VpnService() {
         if (settingsStore.bypassIran) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "direct"); put("ip", JSONArray().apply { put("geoip:ir") }); put("domain", JSONArray().apply { put("geosite:category-ir") }) }) }
         if (settingsStore.bypassLan) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "direct"); put("ip", JSONArray().apply { put("geoip:private") }); put("domain", JSONArray().apply { put("geosite:private") }) }) }
         routing.put("rules", rules)
-
-        if (psiphonPort != null) {
-            outbounds.put(org.json.JSONObject().apply {
-                put("protocol", "socks")
-                put("tag", "psiphon-proxy")
-                put("settings", org.json.JSONObject().apply {
-                    put("servers", JSONArray().apply {
-                        put(org.json.JSONObject().apply { put("address", "127.0.0.1"); put("port", psiphonPort) })
-                    })
-                })
-            })
-            routing.put("rules", JSONArray().apply {
-                put(org.json.JSONObject().apply { put("type", "field"); put("outboundTag", "psiphon-proxy"); put("network", "tcp,udp") })
-            })
-        }
         xrayJson.put("routing", routing)
         return xrayJson.toString()
     }
@@ -153,8 +114,30 @@ class NaderVpnService : VpnService() {
     private fun startStatsLoop() { scope.launch { while (running.get()) { try { XrayCore.getStats()?.let { broadcastStats(it) } } catch (e: Exception) {}; kotlinx.coroutines.delay(1000) } } }
     private fun broadcastStats(statsJson: String) { try { sendBroadcast(Intent(ACTION_STATS).apply { putExtra("data", statsJson) }) } catch (e: Exception) {} }
     private fun sendStateBroadcast(state: String) { try { sendBroadcast(Intent(ACTION_STATE).apply { putExtra("state", state) }) } catch (e: Exception) {} }
-    private fun disconnect() { if (running.compareAndSet(true, false).not()) return; disconnectInternal() }
-    private fun disconnectInternal() { sendStateBroadcast("DISCONNECTED"); scope.launch { XrayCore.stop(); runCatching { vpnInterface?.close() }; vpnInterface = null; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
+    
+    private fun disconnect() { 
+        if (running.compareAndSet(true, false).not()) return
+        sendStateBroadcast("DISCONNECTED")
+        scope.launch { 
+            XrayCore.stop()
+            runCatching { vpnInterface?.close() }
+            vpnInterface = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        } 
+    }
+
+    private fun disconnectInternal() { 
+        sendStateBroadcast("DISCONNECTED")
+        scope.launch { 
+            XrayCore.stop()
+            runCatching { vpnInterface?.close() }
+            vpnInterface = null
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        } 
+    }
+
     override fun onDestroy() { XrayCore.stop(); runCatching { vpnInterface?.close() }; vpnInterface = null; running.set(false); scope.cancel(); super.onDestroy() }
     override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
 
@@ -167,13 +150,9 @@ class NaderVpnService : VpnService() {
 
     private fun notification(text: String, showDisconnectAction: Boolean): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else { @Suppress("DEPRECATION") Notification.Builder(this) }
-        
         val openIntent = Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP }
         val openPendingIntent = PendingIntent.getActivity(this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE)
-
-        builder.setContentTitle("نادر VPN").setContentText(text).setOngoing(true).setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setContentIntent(openPendingIntent)
-
+        builder.setContentTitle("نادر VPN").setContentText(text).setOngoing(true).setSmallIcon(android.R.drawable.stat_sys_warning).setContentIntent(openPendingIntent)
         if (showDisconnectAction) {
             val disconnectIntent = Intent(this, NaderVpnService::class.java).apply { action = ACTION_DISCONNECT }
             val disconnectPendingIntent = PendingIntent.getService(this, 0, disconnectIntent, PendingIntent.FLAG_IMMUTABLE)
@@ -181,8 +160,5 @@ class NaderVpnService : VpnService() {
         }
         return builder.build()
     }
-
-    private fun updateNotification(text: String, showAction: Boolean) {
-        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(text, showAction))
-    }
+    private fun updateNotification(text: String, showAction: Boolean) { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(text, showAction)) }
 }
