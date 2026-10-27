@@ -6,13 +6,28 @@ import go.Seq
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 object XrayCore {
     private var isInitialized = AtomicBoolean(false)
     private var coreController: CoreController? = null
+
+    // سیستم لاگ
+    private val _logs = MutableStateFlow<List<String>>(emptyList())
+    val logs: StateFlow<List<String>> = _logs
+
+    private fun addLog(message: String) {
+        val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+        _logs.value = (_logs.value + "[$time] $message").takeLast(200)
+        Log.d("XrayCoreLog", message)
+    }
 
     fun init(context: Context) {
         if (isInitialized.compareAndSet(false, true)) {
@@ -21,9 +36,9 @@ object XrayCore {
                 val assetPath = context.getDir("assets", Context.MODE_PRIVATE).absolutePath
                 Libv2ray.initCoreEnv(assetPath, "nader_device_v1")
                 copyAssetsTo(context, File(assetPath))
-                Log.i("XrayCore", "✅ Core initialized successfully")
+                addLog("هسته Xray مقداردهی اولیه شد.")
             } catch (e: Throwable) {
-                Log.e("XrayCore", "❌ Init failed", e)
+                addLog("خطا در Init: ${e.message}")
                 isInitialized.set(false)
             }
         }
@@ -31,7 +46,6 @@ object XrayCore {
 
     fun start(xrayJson: String, tunFd: Int, onStats: (String) -> Unit): Boolean {
         return try {
-            // اعتبارسنجی سخت‌گیرانه قبل از ارسال به هسته
             val jsonObj = JSONObject(xrayJson)
             if (!jsonObj.has("outbounds") || jsonObj.getJSONArray("outbounds").length() == 0) {
                 throw Exception("کانفیگ دارای بخش outbounds نیست.")
@@ -40,7 +54,7 @@ object XrayCore {
             if (coreController == null) {
                 val callback = object : CoreCallbackHandler {
                     override fun onEmitStatus(code: Long, message: String?): Long {
-                        Log.d("XrayCore", "Status: $code - $message")
+                        addLog("وضعیت هسته: $code - $message")
                         if (code == 0L && message != null) onStats(message)
                         return 0L
                     }
@@ -50,16 +64,19 @@ object XrayCore {
                 coreController = Libv2ray.newCoreController(callback)
             }
             coreController?.startLoop(xrayJson, tunFd)
-            Log.i("XrayCore", "✅ Core started on fd: $tunFd")
+            addLog("اتصال Xray برقرار شد.")
             true
         } catch (e: Throwable) {
-            Log.e("XrayCore", "❌ Start failed", e)
+            addLog("خطا در اتصال: ${e.message}")
             false
         }
     }
 
     fun stop() {
-        try { coreController?.stopLoop(); Log.i("XrayCore", "🛑 Core stopped") } catch (e: Throwable) {}
+        try { 
+            coreController?.stopLoop() 
+            addLog("اتصال Xray قطع شد.")
+        } catch (e: Throwable) {}
         coreController = null
     }
 
@@ -77,7 +94,7 @@ object XrayCore {
             val delay = Libv2ray.measureOutboundDelay(cleanJson, "https://www.google.com")
             if (delay < 0) -1L else delay
         } catch (e: Throwable) {
-            Log.e("XrayCore", "❌ Ping failed", e)
+            addLog("خطا در پینگ: ${e.message}")
             -1L
         }
     }
