@@ -15,7 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import libXray.LibXray
+import libv2ray.Libv2ray // تغییر پکیج به libv2ray
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
@@ -80,15 +80,17 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** نسخه 4 و بدون datDir ***
-                val payload = JSONObject().put("xrayJson", xrayJson.toString())
+                // ساخت Payload با datDir (برای این نسخه الزامی است)
+                val payload = JSONObject()
+                    .put("xrayJson", xrayJson.toString())
+                    .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
-                    .put("apiVersion", 4L) // عدد نهایی 4 که از خود فایل استخراج کردیم
+                    .put("apiVersion", 1) // نسخه استاندارد برای libv2ray
                     .put("method", "runXray")
-                    .put("payload", payload.toString()) // به صورت String
+                    .put("payload", payload.toString()) // ارسال به صورت رشته
 
-                val responseText = LibXray.invoke(request.toString())
+                val responseText = Libv2ray.invoke(request.toString())
                 val response = JSONObject(responseText)
                 
                 if (!response.optBoolean("success", false)) {
@@ -112,7 +114,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", 4L).put("method", "stopXray").toString()) 
+                Libv2ray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
