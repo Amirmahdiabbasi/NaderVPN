@@ -16,59 +16,99 @@ import androidx.compose.ui.unit.sp
 import ir.iranajavidan.nader.data.SettingsStore
 
 @Composable
-fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onSave: () -> Unit, onOpenAppList: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F13)).verticalScroll(rememberScrollState())) {
-        Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← بازگشت", color = Color(0xFF00E5FF)) }
-            Text("تنظیمات پیشرفته", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            TextButton(onClick = onSave) { Text("ذخیره", color = Color(0xFF00E5FF)) }
+fun SettingsScreen(
+    settings: SettingsStore, onBack: () -> Unit, onSave: () -> Unit, onOpenAppList: () -> Unit,
+    onBackup: () -> Unit, onRestore: () -> Unit, onOpenAbout: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
+        Row(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("← بازگشت", color = MaterialTheme.colorScheme.primary) }
+            Text("تنظیمات پیشرفته", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            TextButton(onClick = onSave) { Text("ذخیره", color = MaterialTheme.colorScheme.primary) }
         }
 
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             
-            // Per-App Proxy
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
+            // تم
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("تفکیک اپلیکیشن‌ها (Per-App Proxy)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("ظاهر برنامه (Theme)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        RadioButton(selected = settings.themeMode == "DARK", onClick = { settings.themeMode = "DARK" })
+                        Text("تاریک", color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(modifier = Modifier.width(16.dp))
+                        RadioButton(selected = settings.themeMode == "LIGHT", onClick = { settings.themeMode = "LIGHT" })
+                        Text("روشن", color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(modifier = Modifier.width(16.dp))
+                        RadioButton(selected = settings.themeMode == "SYSTEM", onClick = { settings.themeMode = "SYSTEM" })
+                        Text("سیستم", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+            
+            // پشتیبان‌گیری
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("پشتیبان‌گیری و بازیابی", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onBackup, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)) { Text("بکاپ", fontSize = 12.sp) }
+                        Button(onClick = onRestore, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)) { Text("بازیابی", fontSize = 12.sp) }
+                    }
+                }
+            }
+            
+            // درباره
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth().padding(8.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Text("ℹ️ درباره برنامه", color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+
+            // Per-App Proxy
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("تفکیک اپلیکیشن‌ها (Per-App Proxy)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("فعال‌سازی حالت انتخابی", color = Color.LightGray, fontSize = 14.sp)
+                        Text("فعال‌سازی حالت انتخابی", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontSize = 14.sp)
                         Switch(checked = settings.enablePerApp, onCheckedChange = { settings.enablePerApp = it })
                     }
                     if (settings.enablePerApp) {
-                        Button(onClick = onOpenAppList, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) {
-                            Text("انتخاب اپلیکیشن‌ها (${settings.bypassAppsList.size} اپ)", color = Color.White, fontSize = 12.sp)
+                        Button(onClick = onOpenAppList, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)) {
+                            Text("انتخاب اپلیکیشن‌ها (${settings.bypassAppsList.size} اپ)", fontSize = 12.sp)
                         }
                     }
                 }
             }
 
             // مسیریابی هوشمند
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("مسیریابی هوشمند (Routing)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("مسیریابی هوشمند (Routing)", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("عبور ندادن شبکه محلی (LAN)", color = Color.LightGray, fontSize = 14.sp)
+                        Text("عبور ندادن شبکه محلی (LAN)", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontSize = 14.sp)
                         Switch(checked = settings.bypassLan, onCheckedChange = { settings.bypassLan = it })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("عبور ندادن سایت‌های ایرانی", color = Color.LightGray, fontSize = 14.sp)
+                        Text("عبور ندادن سایت‌های ایرانی", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontSize = 14.sp)
                         Switch(checked = settings.bypassIran, onCheckedChange = { settings.bypassIran = it })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("عبور ندادن تبلیغات", color = Color.LightGray, fontSize = 14.sp)
+                        Text("عبور ندادن تبلیغات", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontSize = 14.sp)
                         Switch(checked = settings.bypassAds, onCheckedChange = { settings.bypassAds = it })
                     }
                 }
             }
 
-            // شبکه و DNS
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
+            // DNS
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("شبکه و DNS", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("شبکه و DNS", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(value = settings.dnsServers, onValueChange = { settings.dnsServers = it }, label = { Text("DNS") }, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+                    OutlinedTextField(value = settings.dnsServers, onValueChange = { settings.dnsServers = it }, label = { Text("DNS") }, modifier = Modifier.fillMaxWidth())
                 }
             }
         }

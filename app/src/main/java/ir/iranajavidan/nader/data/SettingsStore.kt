@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("vpn_settings", Context.MODE_PRIVATE)
 
+    var themeMode by mutableStateOf(prefs.getString("theme_mode", "DARK") ?: "DARK") // DARK, LIGHT, SYSTEM
     var dnsServers by mutableStateOf(prefs.getString("dns_servers", "1.1.1.1") ?: "1.1.1.1")
     var domainStrategy by mutableStateOf(prefs.getString("domain_strategy", "IPIfNonMatch") ?: "IPIfNonMatch")
     
@@ -15,7 +16,6 @@ class SettingsStore(context: Context) {
     var bypassIran by mutableStateOf(prefs.getBoolean("bypass_iran", true))
     var bypassAds by mutableStateOf(prefs.getBoolean("bypass_ads", false))
     
-    // قابلیت Per-App Proxy
     var enablePerApp by mutableStateOf(prefs.getBoolean("enable_per_app", false))
     var bypassAppsList by mutableStateOf(prefs.getStringSet("bypass_apps_list", emptySet()) ?: emptySet())
 
@@ -27,6 +27,7 @@ class SettingsStore(context: Context) {
 
     fun save() {
         prefs.edit().apply {
+            putString("theme_mode", themeMode)
             putString("dns_servers", dnsServers)
             putString("domain_strategy", domainStrategy)
             putBoolean("bypass_lan", bypassLan)
