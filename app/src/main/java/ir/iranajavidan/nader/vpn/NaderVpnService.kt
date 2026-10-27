@@ -101,7 +101,6 @@ class NaderVpnService : VpnService() {
         val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
         val xrayJson = try { JSONObject(cleanConfig) } catch (e: Throwable) { throw Exception("فرمت JSON نامعتبر است") }
         
-        // پاکسازی کانفیگ‌های قبلی و تزریق DNS و Sniffing جدید
         xrayJson.remove("inbounds") 
         xrayJson.remove("dns")
         

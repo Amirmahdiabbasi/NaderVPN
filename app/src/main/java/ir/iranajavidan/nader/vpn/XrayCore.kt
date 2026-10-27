@@ -19,7 +19,6 @@ object XrayCore {
     private var isInitialized = AtomicBoolean(false)
     private var coreController: CoreController? = null
 
-    // سیستم لاگ
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs
 

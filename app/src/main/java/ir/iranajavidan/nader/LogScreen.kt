@@ -1,4 +1,5 @@
 package ir.iranajavidan.nader
+import androidx.compose.runtime.getValue
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -7,8 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,7 +19,6 @@ import ir.iranajavidan.nader.vpn.XrayCore
 
 @Composable
 fun LogScreen(onBack: () -> Unit) {
-    // استفاده صحیح از StateFlow در Compose
     val logs by XrayCore.logs.collectAsState()
     val listState = rememberLazyListState()
 
