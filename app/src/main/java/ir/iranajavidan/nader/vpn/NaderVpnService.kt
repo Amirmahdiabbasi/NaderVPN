@@ -53,6 +53,7 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
             try {
+                // ۱. ساخت TUN
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
                     .setMtu(1500)
@@ -65,11 +66,13 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                // مقداردهی اولیه محیط هسته با مسیر صحیح و شناسه دستگاه
-                val assetPath = filesDir.absolutePath
-                val deviceId = UUID.randomUUID().toString()
+                // ۲. مقداردهی اولیه محیط هسته (مهم‌ترین بخش برای رفع خطا)
+                go.Seq.setContext(applicationContext)
+                val assetPath = filesDir.absolutePath // مسیر پوشه files اپ
+                val deviceId = UUID.randomUUID().toString() // شناسه یکتا
                 Libv2ray.initCoreEnv(assetPath, deviceId)
 
+                // ۳. تعریف Callback
                 val callback = object : CoreCallbackHandler {
                     override fun onEmitStatus(code: Long, message: String?): Long {
                         Log.d("NaderVPN", "Core Status: $code - $message")
@@ -79,8 +82,10 @@ class NaderVpnService : VpnService() {
                     override fun startup(): Long = 0L
                 }
 
+                // ۴. ساخت کنترلر
                 coreController = Libv2ray.newCoreController(callback)
 
+                // ۵. پاکسازی و اجرا
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
                 coreController?.startLoop(cleanConfig, vpnInterface?.fd ?: 0)
 
