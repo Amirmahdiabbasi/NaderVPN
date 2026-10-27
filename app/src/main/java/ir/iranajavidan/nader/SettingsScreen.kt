@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.sp
 import ir.iranajavidan.nader.data.SettingsStore
 
 @Composable
-fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onSave: () -> Unit) {
+fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onSave: () -> Unit, onOpenAppList: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F13)).verticalScroll(rememberScrollState())) {
         Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← بازگشت", color = Color(0xFF00E5FF)) }
@@ -26,12 +26,28 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onSave: () -> Un
 
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             
+            // Per-App Proxy
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("تفکیک اپلیکیشن‌ها (Per-App Proxy)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("فعال‌سازی حالت انتخابی", color = Color.LightGray, fontSize = 14.sp)
+                        Switch(checked = settings.enablePerApp, onCheckedChange = { settings.enablePerApp = it })
+                    }
+                    if (settings.enablePerApp) {
+                        Button(onClick = onOpenAppList, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) {
+                            Text("انتخاب اپلیکیشن‌ها (${settings.bypassAppsList.size} اپ)", color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
             // مسیریابی هوشمند
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("مسیریابی هوشمند (Routing)", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
-                    
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("عبور ندادن شبکه محلی (LAN)", color = Color.LightGray, fontSize = 14.sp)
                         Switch(checked = settings.bypassLan, onCheckedChange = { settings.bypassLan = it })
@@ -53,18 +69,6 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onSave: () -> Un
                     Text("شبکه و DNS", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(value = settings.dnsServers, onValueChange = { settings.dnsServers = it }, label = { Text("DNS") }, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
-                }
-            }
-
-            // Sniffing
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("شناسایی دامنه (Sniffing)", color = Color.White, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("فعال‌سازی (لازم برای تلگرام)", color = Color.LightGray, fontSize = 14.sp)
-                        Switch(checked = settings.enableSniffing, onCheckedChange = { settings.enableSniffing = it })
-                    }
                 }
             }
         }

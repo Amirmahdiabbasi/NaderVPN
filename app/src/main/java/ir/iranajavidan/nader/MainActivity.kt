@@ -52,7 +52,7 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
 
-enum class Screen { Main, List, Settings }
+enum class Screen { Main, List, Settings, AppList }
 
 class MainActivity : ComponentActivity() {
     private lateinit var configManager: ConfigManager
@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     private var lastUplink = 0L
     private var lastTime = 0L
     private var showSubDialog = mutableStateOf(false)
+    private var installedApps = mutableStateOf<List<Pair<String, String>>>(emptyList())
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) connect() else { isConnecting.value = false; statusText.value = "مجوز VPN صادر نشد" }
@@ -117,6 +118,7 @@ class MainActivity : ComponentActivity() {
         settingsStore = SettingsStore(this)
         XrayCore.init(this)
         loadConfigs()
+        installedApps.value = loadInstalledApps(this)
 
         val filter = IntentFilter().apply { addAction(NaderVpnService.ACTION_STATS); addAction(NaderVpnService.ACTION_STATE) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(statsReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(statsReceiver, filter)
@@ -197,11 +199,26 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             }
-                            Screen.Settings -> {
+                            
+                            Screen.AppList -> {
+                                AppListScreen(
+                                    apps = installedApps.value,
+                                    selectedApps = settingsStore.bypassAppsList,
+                                    onAppToggle = { pkg ->
+                                        val newSet = settingsStore.bypassAppsList.toMutableSet()
+                                        if (newSet.contains(pkg)) newSet.remove(pkg) else newSet.add(pkg)
+                                        settingsStore.bypassAppsList = newSet
+                                        settingsStore.save()
+                                    },
+                                    onBack = { currentScreen.value = Screen.Settings }
+                                )
+                            }
+Screen.Settings -> {
                                 SettingsScreen(
                                     settings = settingsStore,
                                     onBack = { currentScreen.value = Screen.Main },
-                                    onSave = { settingsStore.save(); currentScreen.value = Screen.Main; scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") } }
+                                    onSave = { settingsStore.save(); currentScreen.value = Screen.Main; scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") } },
+                                    onOpenAppList = { currentScreen.value = Screen.AppList }
                                 )
                             }
                         }
@@ -219,6 +236,7 @@ class MainActivity : ComponentActivity() {
             val newConfig = VpnConfig(UUID.randomUUID().toString(), name, protocol, "آدرس سرور", -1L, json)
             configManager.saveConfig(newConfig)
             loadConfigs()
+        installedApps.value = loadInstalledApps(this)
         }
     }
 
@@ -359,4 +377,11 @@ fun StatCard(title: String, value: String, unit: String, color: Color, modifier:
             }
         }
     }
+}
+
+fun loadInstalledApps(context: Context): List<Pair<String, String>> {
+    val pm = context.packageManager
+    val apps = pm.getInstalledPackages(0)
+    return apps.map { it.packageName to (pm.getApplicationLabel(it.applicationInfo).toString()) }
+        .sortedBy { it.second.lowercase() }
 }

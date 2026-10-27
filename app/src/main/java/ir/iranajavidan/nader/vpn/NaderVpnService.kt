@@ -55,12 +55,24 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
             try {
-                vpnInterface = Builder()
+                val builder = Builder()
                     .setSession("Nader VPN").setMtu(1400).addAddress("10.8.0.2", 32).addRoute("0.0.0.0", 0).addRoute("::", 0)
                     .addDnsServer(settingsStore.dnsServers.split(",").firstOrNull() ?: "1.1.1.1")
-                    .addDisallowedApplication(packageName).establish()
 
+                // *** اعمال تفکیک اپلیکیشن‌ها ***
+                if (settingsStore.enablePerApp) {
+                    // خود اپ همیشه باید از VPN خارج باشد تا کرش نکند
+                    builder.addDisallowedApplication(packageName)
+                    settingsStore.bypassAppsList.forEach { pkg ->
+                        try { builder.addDisallowedApplication(pkg) } catch (e: Exception) { Log.e("NaderVPN", "App not found: $pkg") }
+                    }
+                } else {
+                    builder.addDisallowedApplication(packageName)
+                }
+
+                vpnInterface = builder.establish()
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
+                
                 val xrayJson = prepareXrayConfig(configText)
                 XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
                 startStatsLoop()
@@ -89,33 +101,11 @@ class NaderVpnService : VpnService() {
         }
         xrayJson.put("inbounds", inbounds)
 
-        // *** اعمال قوانین مسیریابی (Routing Rules) ***
         val routing = JSONObject().put("domainStrategy", settingsStore.domainStrategy)
         val rules = JSONArray()
-
-        if (settingsStore.bypassAds) {
-            rules.put(JSONObject().apply {
-                put("type", "field"); put("outboundTag", "block")
-                put("domain", JSONArray().apply { put("geosite:category-ads-all") })
-            })
-        }
-        
-        if (settingsStore.bypassIran) {
-            rules.put(JSONObject().apply {
-                put("type", "field"); put("outboundTag", "direct")
-                put("ip", JSONArray().apply { put("geoip:ir") })
-                put("domain", JSONArray().apply { put("geosite:category-ir") })
-            })
-        }
-
-        if (settingsStore.bypassLan) {
-            rules.put(JSONObject().apply {
-                put("type", "field"); put("outboundTag", "direct")
-                put("ip", JSONArray().apply { put("geoip:private") })
-                put("domain", JSONArray().apply { put("geosite:private") })
-            })
-        }
-
+        if (settingsStore.bypassAds) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "block"); put("domain", JSONArray().apply { put("geosite:category-ads-all") }) }) }
+        if (settingsStore.bypassIran) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "direct"); put("ip", JSONArray().apply { put("geoip:ir") }); put("domain", JSONArray().apply { put("geosite:category-ir") }) }) }
+        if (settingsStore.bypassLan) { rules.put(JSONObject().apply { put("type", "field"); put("outboundTag", "direct"); put("ip", JSONArray().apply { put("geoip:private") }); put("domain", JSONArray().apply { put("geosite:private") }) }) }
         routing.put("rules", rules)
         xrayJson.put("routing", routing)
         return xrayJson.toString()
@@ -128,7 +118,6 @@ class NaderVpnService : VpnService() {
     private fun disconnectInternal() { sendStateBroadcast("DISCONNECTED"); scope.launch { XrayCore.stop(); runCatching { vpnInterface?.close() }; vpnInterface = null; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
     override fun onDestroy() { XrayCore.stop(); runCatching { vpnInterface?.close() }; vpnInterface = null; running.set(false); scope.cancel(); super.onDestroy() }
     override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
-
     private fun createNotificationChannel() { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { val channel = NotificationChannel(CHANNEL_ID, "Nader VPN", NotificationManager.IMPORTANCE_LOW); getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel) } }
     private fun notification(text: String): Notification { val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else { @Suppress("DEPRECATION") Notification.Builder(this) }; return builder.setContentTitle("نادر VPN").setContentText(text).setOngoing(true).setSmallIcon(android.R.drawable.stat_sys_warning).build() }
     private fun updateNotification(text: String) { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(text)) }
