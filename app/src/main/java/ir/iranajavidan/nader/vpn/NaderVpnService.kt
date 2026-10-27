@@ -3,6 +3,7 @@ package ir.iranajavidan.nader.vpn
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -10,6 +11,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.widget.Toast
+import ir.iranajavidan.nader.MainActivity
 import ir.iranajavidan.nader.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,13 +37,17 @@ class NaderVpnService : VpnService() {
     private val running = AtomicBoolean(false)
     private var vpnInterface: ParcelFileDescriptor? = null
     private lateinit var settingsStore: SettingsStore
+    private var currentConfigName = "نادر VPN"
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         settingsStore = SettingsStore(this)
         XrayCore.init(this)
 
         when (intent?.action) {
-            ACTION_CONNECT -> connect(intent.getStringExtra(EXTRA_CONFIG) ?: "")
+            ACTION_CONNECT -> {
+                currentConfigName = intent.getStringExtra("config_name") ?: "نادر VPN"
+                connect(intent.getStringExtra(EXTRA_CONFIG) ?: "")
+            }
             ACTION_DISCONNECT -> disconnect()
         }
         return START_NOT_STICKY
@@ -50,7 +56,7 @@ class NaderVpnService : VpnService() {
     private fun connect(configText: String) {
         if (running.compareAndSet(false, true).not()) return
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, notification("در حال اتصال..."))
+        startForeground(NOTIFICATION_ID, notification("در حال اتصال...", true))
         sendStateBroadcast("CONNECTING")
 
         scope.launch {
@@ -59,9 +65,7 @@ class NaderVpnService : VpnService() {
                     .setSession("Nader VPN").setMtu(1400).addAddress("10.8.0.2", 32).addRoute("0.0.0.0", 0).addRoute("::", 0)
                     .addDnsServer(settingsStore.dnsServers.split(",").firstOrNull() ?: "1.1.1.1")
 
-                // *** اعمال تفکیک اپلیکیشن‌ها ***
                 if (settingsStore.enablePerApp) {
-                    // خود اپ همیشه باید از VPN خارج باشد تا کرش نکند
                     builder.addDisallowedApplication(packageName)
                     settingsStore.bypassAppsList.forEach { pkg ->
                         try { builder.addDisallowedApplication(pkg) } catch (e: Exception) { Log.e("NaderVPN", "App not found: $pkg") }
@@ -76,7 +80,7 @@ class NaderVpnService : VpnService() {
                 val xrayJson = prepareXrayConfig(configText)
                 XrayCore.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
                 startStatsLoop()
-                updateNotification("نادر متصل است")
+                updateNotification("متصل به: $currentConfigName", true)
                 sendStateBroadcast("CONNECTED")
             } catch (e: Exception) {
                 Log.e("NaderVPN", "خطا", e)
@@ -118,7 +122,32 @@ class NaderVpnService : VpnService() {
     private fun disconnectInternal() { sendStateBroadcast("DISCONNECTED"); scope.launch { XrayCore.stop(); runCatching { vpnInterface?.close() }; vpnInterface = null; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
     override fun onDestroy() { XrayCore.stop(); runCatching { vpnInterface?.close() }; vpnInterface = null; running.set(false); scope.cancel(); super.onDestroy() }
     override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
-    private fun createNotificationChannel() { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) { val channel = NotificationChannel(CHANNEL_ID, "Nader VPN", NotificationManager.IMPORTANCE_LOW); getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel) } }
-    private fun notification(text: String): Notification { val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else { @Suppress("DEPRECATION") Notification.Builder(this) }; return builder.setContentTitle("نادر VPN").setContentText(text).setOngoing(true).setSmallIcon(android.R.drawable.stat_sys_warning).build() }
-    private fun updateNotification(text: String) { getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(text)) }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "Nader VPN", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        }
+    }
+
+    private fun notification(text: String, showDisconnectAction: Boolean): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else { @Suppress("DEPRECATION") Notification.Builder(this) }
+        
+        val openIntent = Intent(this, MainActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP }
+        val openPendingIntent = PendingIntent.getActivity(this, 0, openIntent, PendingIntent.FLAG_IMMUTABLE)
+
+        builder.setContentTitle("نادر VPN").setContentText(text).setOngoing(true).setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentIntent(openPendingIntent)
+
+        if (showDisconnectAction) {
+            val disconnectIntent = Intent(this, NaderVpnService::class.java).apply { action = ACTION_DISCONNECT }
+            val disconnectPendingIntent = PendingIntent.getService(this, 0, disconnectIntent, PendingIntent.FLAG_IMMUTABLE)
+            builder.addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "قطع اتصال", disconnectPendingIntent).build())
+        }
+        return builder.build()
+    }
+
+    private fun updateNotification(text: String, showAction: Boolean) {
+        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification(text, showAction))
+    }
 }
