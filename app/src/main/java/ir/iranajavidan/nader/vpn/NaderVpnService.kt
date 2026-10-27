@@ -3,6 +3,7 @@ package ir.iranajavidan.nader.vpn
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -10,6 +11,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.widget.Toast
+import go.Seq // *** اضافه کردن ایمپورت حیاتی go.Seq ***
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +20,8 @@ import kotlinx.coroutines.launch
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
+import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -53,7 +57,10 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
             try {
-                // ۱. ساخت TUN
+                // ۱. کپی کردن فایل‌های dat از assets به filesDir (رفع مشکل ۱ درصدی)
+                copyAssetsIfNeeded()
+
+                // ۲. ساخت TUN
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
                     .setMtu(1500)
@@ -66,13 +73,12 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                // ۲. مقداردهی اولیه محیط هسته (مهم‌ترین بخش برای رفع خطا)
-                go.Seq.setContext(applicationContext)
-                val assetPath = filesDir.absolutePath // مسیر پوشه files اپ
-                val deviceId = UUID.randomUUID().toString() // شناسه یکتا
-                Libv2ray.initCoreEnv(assetPath, deviceId)
+                // ۳. مقداردهی اولیه محیط هسته
+                Seq.setContext(applicationContext) // استفاده از Seq ایمپورت شده
+                val deviceId = UUID.randomUUID().toString()
+                Libv2ray.initCoreEnv(filesDir.absolutePath, deviceId)
 
-                // ۳. تعریف Callback
+                // ۴. تعریف Callback
                 val callback = object : CoreCallbackHandler {
                     override fun onEmitStatus(code: Long, message: String?): Long {
                         Log.d("NaderVPN", "Core Status: $code - $message")
@@ -82,10 +88,9 @@ class NaderVpnService : VpnService() {
                     override fun startup(): Long = 0L
                 }
 
-                // ۴. ساخت کنترلر
+                // ۵. ساخت کنترلر و اجرا
                 coreController = Libv2ray.newCoreController(callback)
 
-                // ۵. پاکسازی و اجرا
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
                 coreController?.startLoop(cleanConfig, vpnInterface?.fd ?: 0)
 
@@ -99,6 +104,27 @@ class NaderVpnService : VpnService() {
                 closeVpn()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
+            }
+        }
+    }
+
+    // *** تابع کپی فایل‌های حیاتی dat ***
+    private fun copyAssetsIfNeeded() {
+        val assets = listOf("geoip.dat", "geosite.dat")
+        for (assetName in assets) {
+            val file = File(filesDir, assetName)
+            if (!file.exists()) {
+                try {
+                    assets?.let {
+                        applicationContext.assets.open(assetName).use { input ->
+                            file.outputStream().use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                    }
+                } catch (e: IOException) {
+                    Log.e("NaderVPN", "Failed to copy asset: $assetName", e)
+                }
             }
         }
     }
