@@ -1,0 +1,34 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "outbounds": [
+    {
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "78.47.104.114",
+            "port": 47081,
+            "users": [
+              {
+                "id": "MiMiTDL",
+                "encryption": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "ws",
+        "security": "none",
+        "wsSettings": {
+          "path": "/index.php",
+          "headers": {
+            "Host": "dynu.com"
+          }
+        }
+      }
+    }
+  ]
+}

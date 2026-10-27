@@ -63,25 +63,26 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                val xrayJson = try { JSONObject(configText) } catch (e: Exception) { throw Exception("کانفیگ ورودی JSON معتبر نیست") }
+                // پاکسازی نهایی کاراکترهای نامرئی
+                val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").trim()
+                val xrayJson = try { JSONObject(cleanConfig) } catch (e: Exception) { throw Exception("فرمت JSON معتبر نیست") }
                 
                 val newInbounds = JSONArray()
                 newInbounds.put(JSONObject().apply {
                     put("protocol", "tun")
                     put("settings", JSONObject().apply {
                         put("mtu", 1500)
-                        put("fd", vpnInterface!!.fd) // استانداردسازی در settings
+                        put("fd", vpnInterface!!.fd)
                     })
                 })
                 xrayJson.put("inbounds", newInbounds)
 
-                // برای اطمینان بیشتر، هر دو حالت را ست می‌کنیم
                 val env = xrayJson.optJSONObject("env") ?: JSONObject()
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
                 val request = JSONObject()
-                    .put("apiVersion", LibXray.LibXrayAPIVersion)
+                    .put("apiVersion", 1) // هاردکد کردن نسخه 1 برای جلوگیری از خطای منفی یک
                     .put("method", "runXray")
                     .put("payload", JSONObject().put("xrayJson", xrayJson.toString()))
 
@@ -109,7 +110,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", LibXray.LibXrayAPIVersion).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)

@@ -12,7 +12,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -96,7 +95,7 @@ class MainActivity : ComponentActivity() {
                                             configName.value = "کانفیگ کلیپ‌بورد"
                                             scope.launch { snackbarHostState.showSnackbar("کانفیگ با موفقیت پردازش شد") }
                                         } else {
-                                            scope.launch { snackbarHostState.showSnackbar("فرمت لینک نامعتبر است! (فقط VLESS و VMess)") }
+                                            scope.launch { snackbarHostState.showSnackbar("فرمت لینک نامعتبر است!") }
                                         }
                                     } else {
                                         scope.launch { snackbarHostState.showSnackbar("کلیپ‌بورد خالی است") }
@@ -237,7 +236,7 @@ fun MainScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))
             ) {
-                Text("ورود کانفیگ از کلیپ‌بورد (VLESS/VMess)", color = Color.White, fontSize = 14.sp)
+                Text("ورود کانفیگ از کلیپ‌بورد", color = Color.White, fontSize = 14.sp)
             }
 
             Spacer(modifier = Modifier.weight(1f))
