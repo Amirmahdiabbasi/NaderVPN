@@ -72,5 +72,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    implementation(files("libs/libv2ray.aar"))
+    implementation(files("libs/libXray.aar"))
 }

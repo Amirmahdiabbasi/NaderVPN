@@ -15,7 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import libXray.LibXray // این پکیج در libv2ray.aar هم همین نام است
+import libXray.LibXray
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
@@ -80,14 +80,15 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                val payload = JSONObject()
+                // *** جادو اینجاست: payload باید رشته باشد، نه آبجکت ***
+                val payloadObj = JSONObject()
                     .put("xrayJson", xrayJson.toString())
                     .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
-                    .put("apiVersion", 1) // نسخه استاندارد برای این فایل 60MB
+                    .put("apiVersion", 1L) // باید Long باشد (1L)
                     .put("method", "runXray")
-                    .put("payload", payload)
+                    .put("payload", payloadObj.toString()) // به صورت رشته پاس داده می‌شود
 
                 val responseText = LibXray.invoke(request.toString())
                 val response = JSONObject(responseText)
@@ -113,7 +114,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", 1L).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
