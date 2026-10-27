@@ -52,7 +52,7 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
 
-enum class Screen { Splash, Main, List, Settings, AppList, EditConfig }
+enum class Screen { Splash, Main, List, Settings, AppList, EditConfig, Logs }
 
 class MainActivity : ComponentActivity() {
     private lateinit var configManager: ConfigManager
@@ -117,6 +117,7 @@ class MainActivity : ComponentActivity() {
         settingsStore = SettingsStore(this)
         XrayCore.init(this)
         loadConfigs()
+        installedApps.value = loadInstalledApps(this)
 
         val filter = IntentFilter().apply { addAction(NaderVpnService.ACTION_STATS); addAction(NaderVpnService.ACTION_STATE) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(statsReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(statsReceiver, filter)
@@ -131,25 +132,66 @@ class MainActivity : ComponentActivity() {
                         
                         when (currentScreen.value) {
                             Screen.Splash -> SplashScreen { currentScreen.value = Screen.Main }
-                            Screen.Main -> MainScreen(Modifier.padding(padding), isConnected.value, isConnecting.value, statusText.value, selectedConfig.value?.name ?: "هیچ کانفیگی انتخاب نشده", downloadSpeed.value, uploadSpeed.value, { if (isConnected.value) disconnect() else requestConnect() }, { currentScreen.value = Screen.List }, { currentScreen.value = Screen.Settings }, { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan"))) })
+                            
+                            Screen.Main -> MainScreen(
+                                modifier = Modifier.padding(padding),
+                                isConnected = isConnected.value, isConnecting = isConnecting.value, statusText = statusText.value,
+                                configName = selectedConfig.value?.name ?: "هیچ کانفیگی انتخاب نشده",
+                                downloadSpeed = downloadSpeed.value, uploadSpeed = uploadSpeed.value,
+                                onToggleConnection = { if (isConnected.value) disconnect() else requestConnect() },
+                                onOpenList = { currentScreen.value = Screen.List },
+                                onOpenSettings = { currentScreen.value = Screen.Settings },
+                                onOpenChannel = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/iranajavidan"))) }
+                            )
+                            
                             Screen.List -> ConfigListScreen(
-                                configs.value,
-                                { config -> selectedConfig.value = config; currentScreen.value = Screen.Main; scope.launch { snackbarHostState.showSnackbar("کانفیگ ${config.name} انتخاب شد") } },
-                                { config -> configManager.deleteConfig(config.id); loadConfigs() },
-                                { config -> scope.launch { val ping = XrayCore.measurePing(config.jsonConfig); configManager.updatePing(config.id, ping); loadConfigs() } },
-                                { config -> val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; clipboard.setPrimaryClip(ClipData.newPlainText("Config", config.jsonConfig)); scope.launch { snackbarHostState.showSnackbar("کپی شد") } },
-                                { config -> configToEdit.value = config; currentScreen.value = Screen.EditConfig },
-                                { currentScreen.value = Screen.Main },
-                                { val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; val clip = clipboard.primaryClip; if (clip != null && clip.itemCount > 0) processNewConfig(clip.getItemAt(0).text.toString().trim()) },
-                                { showSubDialog.value = true },
-                                { val options = ScanOptions().apply { setDesiredBarcodeFormats(ScanOptions.QR_CODE); setPrompt("کد QR را در کادر قرار دهید"); setBeepEnabled(false); setOrientationLocked(false) }; qrScannerLauncher.launch(options) }
+                                configs = configs.value,
+                                onConfigSelect = { config -> selectedConfig.value = config; currentScreen.value = Screen.Main; scope.launch { snackbarHostState.showSnackbar("کانفیگ ${config.name} انتخاب شد") } },
+                                onConfigDelete = { config -> configManager.deleteConfig(config.id); loadConfigs() },
+                                onPingTest = { config -> scope.launch { val ping = XrayCore.measurePing(config.jsonConfig); configManager.updatePing(config.id, ping); loadConfigs() } },
+                                onConfigExport = { config -> 
+                                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Config", config.jsonConfig))
+                                    scope.launch { snackbarHostState.showSnackbar("کانفیگ کپی شد") }
+                                },
+                                onConfigEdit = { config -> configToEdit.value = config; currentScreen.value = Screen.EditConfig },
+                                onBack = { currentScreen.value = Screen.Main },
+                                onAddFromClipboard = { val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; val clip = clipboard.primaryClip; if (clip != null && clip.itemCount > 0) processNewConfig(clip.getItemAt(0).text.toString().trim()) },
+                                onAddFromSubscription = { showSubDialog.value = true },
+                                onAddFromQR = { val options = ScanOptions().apply { setDesiredBarcodeFormats(ScanOptions.QR_CODE); setPrompt("کد QR را در کادر قرار دهید"); setBeepEnabled(false); setOrientationLocked(false) }; qrScannerLauncher.launch(options) },
+                                onPingAll = {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("در حال پینگ همه کانفیگ‌ها...")
+                                        configs.value.forEach { config ->
+                                            val ping = XrayCore.measurePing(config.jsonConfig)
+                                            configManager.updatePing(config.id, ping)
+                                            loadConfigs()
+                                        }
+                                        snackbarHostState.showSnackbar("پینگ گروهی تمام شد")
+                                    }
+                                },
+                                onOpenLogs = { currentScreen.value = Screen.Logs }
                             )
-                            Screen.Settings -> SettingsScreen(settingsStore, { currentScreen.value = Screen.Main }, { settingsStore.save(); currentScreen.value = Screen.Main; scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") } }, { currentScreen.value = Screen.AppList })
+                            
+                            Screen.Settings -> SettingsScreen(
+                                settings = settingsStore,
+                                onBack = { currentScreen.value = Screen.Main },
+                                onSave = { settingsStore.save(); currentScreen.value = Screen.Main; scope.launch { snackbarHostState.showSnackbar("تنظیمات ذخیره شد") } },
+                                onOpenAppList = { currentScreen.value = Screen.AppList }
+                            )
+                            
                             Screen.AppList -> AppListScreen(
-                                installedApps.value, settingsStore.bypassAppsList,
-                                { pkg -> val newSet = settingsStore.bypassAppsList.toMutableSet(); if (newSet.contains(pkg)) newSet.remove(pkg) else newSet.add(pkg); settingsStore.bypassAppsList = newSet; settingsStore.save() },
-                                { currentScreen.value = Screen.Settings }
+                                apps = installedApps.value,
+                                selectedApps = settingsStore.bypassAppsList,
+                                onAppToggle = { pkg ->
+                                    val newSet = settingsStore.bypassAppsList.toMutableSet()
+                                    if (newSet.contains(pkg)) newSet.remove(pkg) else newSet.add(pkg)
+                                    settingsStore.bypassAppsList = newSet
+                                    settingsStore.save()
+                                },
+                                onBack = { currentScreen.value = Screen.Settings }
                             )
+                            
                             Screen.EditConfig -> {
                                 configToEdit.value?.let { config ->
                                     ConfigEditScreen(
@@ -166,11 +208,19 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
+                            
+                            Screen.Logs -> LogScreen(onBack = { currentScreen.value = Screen.List })
                         }
                     }
                 }
             }
         }
+    }
+
+    private fun loadInstalledApps(context: Context): List<Pair<String, String>> {
+        val pm = context.packageManager
+        val apps = pm.getInstalledPackages(0)
+        return apps.map { it.packageName to (pm.getApplicationLabel(it.applicationInfo).toString()) }.sortedBy { it.second.lowercase() }
     }
 
     private fun processNewConfig(rawText: String) {

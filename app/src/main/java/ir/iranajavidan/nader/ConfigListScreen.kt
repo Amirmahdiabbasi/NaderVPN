@@ -19,19 +19,24 @@ import ir.iranajavidan.nader.data.VpnConfig
 fun ConfigListScreen(
     configs: List<VpnConfig>, onConfigSelect: (VpnConfig) -> Unit, onConfigDelete: (VpnConfig) -> Unit,
     onPingTest: (VpnConfig) -> Unit, onConfigExport: (VpnConfig) -> Unit, onConfigEdit: (VpnConfig) -> Unit,
-    onBack: () -> Unit, onAddFromClipboard: () -> Unit, onAddFromSubscription: () -> Unit, onAddFromQR: () -> Unit
+    onBack: () -> Unit, onAddFromClipboard: () -> Unit, onAddFromSubscription: () -> Unit, onAddFromQR: () -> Unit,
+    onPingAll: () -> Unit, onOpenLogs: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F13))) {
         Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← بازگشت", color = Color(0xFF00E5FF)) }
             Text("لیست کانفیگ‌ها (${configs.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Spacer(modifier = Modifier.width(40.dp))
+            TextButton(onClick = onOpenLogs) { Text("📃 لاگ‌ها", color = Color(0xFFFFD700), fontSize = 12.sp) }
         }
 
         Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onAddFromQR, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📷 QR", fontSize = 12.sp) }
-            Button(onClick = onAddFromSubscription, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("🔗 ساب", fontSize = 12.sp) }
-            Button(onClick = onAddFromClipboard, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📋 کلیپ‌بورد", fontSize = 12.sp) }
+            Button(onClick = onAddFromQR, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📷 QR", fontSize = 11.sp) }
+            Button(onClick = onAddFromSubscription, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("🔗 ساب", fontSize = 11.sp) }
+            Button(onClick = onAddFromClipboard, modifier = Modifier.weight(1f).height(45.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A35))) { Text("📋 کلیپ‌بورد", fontSize = 11.sp) }
+        }
+        
+        Button(onClick = onPingAll, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(40.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3E2723)), shape = RoundedCornerShape(8.dp)) {
+            Text("⚡ پینگ گروهی (Ping All)", color = Color(0xFFFFB74D), fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
 
         if (configs.isEmpty()) {
