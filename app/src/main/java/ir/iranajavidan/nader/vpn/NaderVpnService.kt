@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 class NaderVpnService : VpnService() {
@@ -46,7 +47,7 @@ class NaderVpnService : VpnService() {
     }
 
     private fun connect(configText: String) {
-        if (!running.compareAndSet(false, true)) return
+        if (running.compareAndSet(false, true).not()) return
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, notification("در حال اتصال..."))
 
@@ -64,27 +65,24 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                Libv2ray.initCoreEnv("", filesDir.absolutePath)
+                // مقداردهی اولیه محیط هسته با مسیر صحیح و شناسه دستگاه
+                val assetPath = filesDir.absolutePath
+                val deviceId = UUID.randomUUID().toString()
+                Libv2ray.initCoreEnv(assetPath, deviceId)
 
-                // *** پیاده‌سازی دقیق Callback طبق خروجی javap ***
                 val callback = object : CoreCallbackHandler {
                     override fun onEmitStatus(code: Long, message: String?): Long {
                         Log.d("NaderVPN", "Core Status: $code - $message")
                         return 0L
                     }
-                    override fun shutdown(): Long {
-                        return 0L
-                    }
-                    override fun startup(): Long {
-                        return 0L
-                    }
+                    override fun shutdown(): Long = 0L
+                    override fun startup(): Long = 0L
                 }
 
                 coreController = Libv2ray.newCoreController(callback)
 
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
-
-                coreController?.startLoop(cleanConfig, vpnInterface!!.fd)
+                coreController?.startLoop(cleanConfig, vpnInterface?.fd ?: 0)
 
                 updateNotification("نادر متصل است")
 
@@ -101,12 +99,10 @@ class NaderVpnService : VpnService() {
     }
 
     private fun disconnect() {
-        if (!running.compareAndSet(true, false)) return
+        if (running.compareAndSet(true, false).not()) return
         scope.launch { 
-            runCatching { 
-                coreController?.stopLoop()
-                coreController = null
-            }
+            runCatching { coreController?.stopLoop() }
+            coreController = null
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf() 
