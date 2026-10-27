@@ -14,9 +14,9 @@ class SettingsStore(context: Context) {
     var enableFragment by mutableStateOf(prefs.getBoolean("enable_fragment", false))
     var fragmentLength by mutableStateOf(prefs.getString("fragment_length", "100-200") ?: "100-200")
     
+    var bypassLan by mutableStateOf(prefs.getBoolean("bypass_lan", true))
     var enableSniffing by mutableStateOf(prefs.getBoolean("enable_sniffing", true))
     var domainStrategy by mutableStateOf(prefs.getString("domain_strategy", "IPIfNonMatch") ?: "IPIfNonMatch")
-    var bypassLan by mutableStateOf(prefs.getBoolean("bypass_lan", true))
 
     fun save() {
         prefs.edit().apply {
@@ -24,9 +24,9 @@ class SettingsStore(context: Context) {
             putInt("mux_concurrency", muxConcurrency)
             putBoolean("enable_fragment", enableFragment)
             putString("fragment_length", fragmentLength)
+            putBoolean("bypass_lan", bypassLan)
             putBoolean("enable_sniffing", enableSniffing)
             putString("domain_strategy", domainStrategy)
-            putBoolean("bypass_lan", bypassLan)
             apply()
         }
     }

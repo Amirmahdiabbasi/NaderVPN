@@ -27,7 +27,6 @@ fun SettingsScreen(
             .background(Color(0xFF0F0F13))
             .verticalScroll(rememberScrollState())
     ) {
-        // هدر
         Row(
             modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -63,7 +62,7 @@ fun SettingsScreen(
             // Fragment Settings
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("تنظیمات Fragment (دور زدن فیلترینگ شدید)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("تنظیمات Fragment (دور زدن فیلترینگ)", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("فعال‌سازی Fragment", color = Color.LightGray, fontSize = 14.sp)
@@ -81,10 +80,10 @@ fun SettingsScreen(
                 }
             }
 
-            // Routing Settings
+            // Routing & Sniffing
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("تنظیمات مسیریابی (Routing)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("تنظیمات مسیریابی", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("عبور ندادن ترافیک شبکه محلی (LAN)", color = Color.LightGray, fontSize = 14.sp)
