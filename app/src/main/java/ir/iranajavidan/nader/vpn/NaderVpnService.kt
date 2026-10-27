@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import libXray.LibXray
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 class NaderVpnService : VpnService() {
@@ -63,7 +64,7 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").trim()
+                val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\n", "").replace("\r", "").trim()
                 val xrayJson = JSONObject(cleanConfig)
                 
                 val newInbounds = JSONArray()
@@ -80,13 +81,17 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // *** مهم‌ترین بخش: اضافه کردن datDir ***
+                // *** ساخت فایل دیباگ برای بررسی دقیق مشکل ***
+                val debugFile = File(getExternalFilesDir(null), "xray_debug.json")
+                debugFile.writeText(xrayJson.toString())
+
+                // هاردکد کردن apiVersion = 1 برای جلوگیری از خطای نسخه
                 val payload = JSONObject()
                     .put("xrayJson", xrayJson.toString())
                     .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
-                    .put("apiVersion", LibXray.LibXrayAPIVersion)
+                    .put("apiVersion", 1)
                     .put("method", "runXray")
                     .put("payload", payload)
 
@@ -114,7 +119,7 @@ class NaderVpnService : VpnService() {
         if (!running.compareAndSet(true, false)) return
         scope.launch { 
             runCatching { 
-                LibXray.invoke(JSONObject().put("apiVersion", LibXray.LibXrayAPIVersion).put("method", "stopXray").toString()) 
+                LibXray.invoke(JSONObject().put("apiVersion", 1).put("method", "stopXray").toString()) 
             }
             closeVpn() 
             stopForeground(STOP_FOREGROUND_REMOVE)

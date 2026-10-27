@@ -8,7 +8,8 @@ import org.json.JSONObject
 object ConfigParser {
     fun parseLinkToJson(link: String): String? {
         return try {
-            val t = link.replace("\uFEFF", "").replace("\u200B", "").trim()
+            // پاکسازی کامل کاراکترهای نامرئی و فاصله‌های اضافی
+            val t = link.replace("\uFEFF", "").replace("\u200B", "").replace("\n", "").replace("\r", "").trim()
             when {
                 t.startsWith("vless://") -> parseVless(t)
                 t.startsWith("vmess://") -> parseVmess(t)
@@ -20,16 +21,14 @@ object ConfigParser {
 
     private fun parseVless(link: String): String {
         val uri = Uri.parse(link)
-        val q = uri.queryParameterNames.associateWith { uri.getQueryParameter(it) }
+        // گرفتن پارامترها و پاک کردن فاصله‌های اضافی از ابتدا و انتهای آن‌ها
+        val q = uri.queryParameterNames.associateWith { uri.getQueryParameter(it)?.trim() ?: "" }
         
-        // *** استفاده از رمزنگاری اصلی لینک ***
-        val encryption = q["encryption"] ?: "none"
-        
-        val user = JSONObject().put("id", uri.userInfo ?: "").put("encryption", encryption)
-        if (q["flow"] != null && q["flow"]!!.isNotEmpty()) user.put("flow", q["flow"])
+        val user = JSONObject().put("id", uri.userInfo?.trim() ?: "").put("encryption", q["encryption"] ?: "none")
+        if (!q["flow"].isNullOrEmpty()) user.put("flow", q["flow"])
         
         val vnext = JSONObject()
-            .put("address", uri.host ?: "")
+            .put("address", uri.host?.trim() ?: "")
             .put("port", if (uri.port != -1) uri.port else 443)
             .put("users", JSONArray().put(user))
             
@@ -61,16 +60,16 @@ object ConfigParser {
     }
 
     private fun parseVmess(link: String): String {
-        var b = link.substringAfter("vmess://").substringBefore("#")
+        var b = link.substringAfter("vmess://").substringBefore("#").trim()
         while (b.length % 4 != 0) b += "="
         val j = JSONObject(String(Base64.decode(b, Base64.DEFAULT)))
 
-        val user = JSONObject().put("id", j.optString("id")).put("alterId", 0).put("security", "auto")
-        val vnext = JSONObject().put("address", j.optString("add")).put("port", j.optInt("port", 443)).put("users", JSONArray().put(user))
+        val user = JSONObject().put("id", j.optString("id").trim()).put("alterId", 0).put("security", "auto")
+        val vnext = JSONObject().put("address", j.optString("add").trim()).put("port", j.optInt("port", 443)).put("users", JSONArray().put(user))
         val stream = JSONObject().put("network", j.optString("net", "tcp")).put("security", if (j.optString("tls") == "tls") "tls" else "none")
         
         if (j.optString("net") == "ws") {
-            stream.put("wsSettings", JSONObject().put("path", j.optString("path", "/")).put("headers", JSONObject().put("Host", j.optString("host", ""))))
+            stream.put("wsSettings", JSONObject().put("path", j.optString("path", "/").trim()).put("headers", JSONObject().put("Host", j.optString("host", "").trim())))
         }
 
         return JSONObject()
