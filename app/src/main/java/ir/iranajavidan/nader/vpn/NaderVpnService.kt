@@ -15,7 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import libv2ray.Libv2ray // تغییر پکیج به libv2ray
+import libv2ray.Libv2ray // پکیج استاندارد libv2ray
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
@@ -80,15 +80,15 @@ class NaderVpnService : VpnService() {
                 env.put("xray.tun.fd", vpnInterface!!.fd)
                 xrayJson.put("env", env)
 
-                // ساخت Payload با datDir (برای این نسخه الزامی است)
+                // ساخت Payload طبق استاندارد libv2ray
                 val payload = JSONObject()
                     .put("xrayJson", xrayJson.toString())
                     .put("datDir", filesDir.absolutePath)
 
                 val request = JSONObject()
-                    .put("apiVersion", 1) // نسخه استاندارد برای libv2ray
+                    .put("apiVersion", 1) 
                     .put("method", "runXray")
-                    .put("payload", payload.toString()) // ارسال به صورت رشته
+                    .put("payload", payload.toString()) 
 
                 val responseText = Libv2ray.invoke(request.toString())
                 val response = JSONObject(responseText)
