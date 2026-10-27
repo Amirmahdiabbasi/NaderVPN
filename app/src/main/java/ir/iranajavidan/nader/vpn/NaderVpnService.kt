@@ -15,9 +15,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import libv2ray.Libv2ray
-import libv2ray.CoreController
 import libv2ray.CoreCallbackHandler
+import libv2ray.CoreController
+import libv2ray.Libv2ray
 import java.util.concurrent.atomic.AtomicBoolean
 
 class NaderVpnService : VpnService() {
@@ -65,10 +65,10 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                // ۲. آماده‌سازی اولیه هسته
-                Libv2ray.initCoreEnv(filesDir.absolutePath, "")
+                // ۲. آماده‌سازی اولیه هسته (پارامتر اول asset، پارامتر دوم filesDir)
+                Libv2ray.initCoreEnv("", filesDir.absolutePath)
 
-                // ۳. تعریف Callback برای دریافت وضعیت
+                // ۳. تعریف Callback (طبق استاندارد V2rayNG)
                 val callback = object : CoreCallbackHandler {
                     override fun onEmitStatus(code: Long, message: String) {
                         Log.d("NaderVPN", "Core Status: $code - $message")
@@ -84,7 +84,7 @@ class NaderVpnService : VpnService() {
                 // ۵. پاکسازی کاراکترهای نامرئی از JSON
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
 
-                // ۶. اجرای هسته (متد startLoop خودش fd را می‌گیرد و tun را می‌سازد)
+                // ۶. اجرای هسته (startLoop خودش fd را می‌گیرد و تونل را می‌سازد)
                 coreController?.startLoop(cleanConfig, vpnInterface!!.fd)
 
                 updateNotification("نادر متصل است")
