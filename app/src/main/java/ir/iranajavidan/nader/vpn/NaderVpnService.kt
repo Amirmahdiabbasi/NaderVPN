@@ -52,7 +52,6 @@ class NaderVpnService : VpnService() {
 
         scope.launch {
             try {
-                // ۱. ساخت TUN
                 vpnInterface = Builder()
                     .setSession("Nader VPN")
                     .setMtu(1500)
@@ -65,26 +64,26 @@ class NaderVpnService : VpnService() {
 
                 check(vpnInterface != null) { "Unable to establish VPN interface" }
 
-                // ۲. آماده‌سازی اولیه هسته (پارامتر اول asset، پارامتر دوم filesDir)
                 Libv2ray.initCoreEnv("", filesDir.absolutePath)
 
-                // ۳. تعریف Callback (طبق استاندارد V2rayNG)
+                // *** پیاده‌سازی دقیق Callback طبق خروجی javap ***
                 val callback = object : CoreCallbackHandler {
-                    override fun onEmitStatus(code: Long, message: String) {
+                    override fun onEmitStatus(code: Long, message: String?): Long {
                         Log.d("NaderVPN", "Core Status: $code - $message")
+                        return 0L
                     }
-                    override fun onEmitStats(stats: String) {
-                        // اینجا می‌توانیم آمار مصرف را در آینده دریافت کنیم
+                    override fun shutdown(): Long {
+                        return 0L
+                    }
+                    override fun startup(): Long {
+                        return 0L
                     }
                 }
 
-                // ۴. ساخت کنترلر
                 coreController = Libv2ray.newCoreController(callback)
 
-                // ۵. پاکسازی کاراکترهای نامرئی از JSON
                 val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
 
-                // ۶. اجرای هسته (startLoop خودش fd را می‌گیرد و تونل را می‌سازد)
                 coreController?.startLoop(cleanConfig, vpnInterface!!.fd)
 
                 updateNotification("نادر متصل است")
