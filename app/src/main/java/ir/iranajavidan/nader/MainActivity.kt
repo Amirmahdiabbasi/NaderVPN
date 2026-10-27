@@ -70,6 +70,9 @@ class MainActivity : ComponentActivity() {
     private var lastUplink = 0L
     private var lastTime = 0L
 
+    // متغیر برای نمایش دیالوگ لینک ساب
+    private var showSubDialog = mutableStateOf(false)
+
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) connect()
         else {
@@ -80,23 +83,37 @@ class MainActivity : ComponentActivity() {
 
     private val statsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == NaderVpnService.ACTION_STATS) {
-                val statsJson = intent.getStringExtra("data") ?: return
-                try {
-                    val json = JSONObject(statsJson)
-                    val currentDown = json.optLong("downlinkTotal", 0L)
-                    val currentUp = json.optLong("uplinkTotal", 0L)
-                    val currentTime = System.currentTimeMillis()
+            when (intent?.action) {
+                NaderVpnService.ACTION_STATS -> {
+                    val statsJson = intent.getStringExtra("data") ?: return
+                    try {
+                        val json = JSONObject(statsJson)
+                        val currentDown = json.optLong("downlinkTotal", 0L)
+                        val currentUp = json.optLong("uplinkTotal", 0L)
+                        val currentTime = System.currentTimeMillis()
 
-                    if (lastTime > 0) {
-                        val timeDiff = (currentTime - lastTime) / 1000.0
-                        if (timeDiff > 0) {
-                            downloadSpeed.value = formatSpeed((currentDown - lastDownlink) / timeDiff)
-                            uploadSpeed.value = formatSpeed((currentUp - lastUplink) / timeDiff)
+                        if (lastTime > 0) {
+                            val timeDiff = (currentTime - lastTime) / 1000.0
+                            if (timeDiff > 0) {
+                                downloadSpeed.value = formatSpeed((currentDown - lastDownlink) / timeDiff)
+                                uploadSpeed.value = formatSpeed((currentUp - lastUplink) / timeDiff)
+                            }
                         }
+                        lastDownlink = currentDown; lastUplink = currentUp; lastTime = currentTime
+                    } catch (e: Exception) {}
+                }
+                NaderVpnService.ACTION_STATE -> {
+                    val state = intent.getStringExtra("state")
+                    if (state == "CONNECTED") {
+                        isConnected.value = true
+                        isConnecting.value = false
+                        statusText.value = "متصل"
+                    } else if (state == "DISCONNECTED") {
+                        isConnected.value = false
+                        isConnecting.value = false
+                        statusText.value = "برای اتصال لمس کنید"
                     }
-                    lastDownlink = currentDown; lastUplink = currentUp; lastTime = currentTime
-                } catch (e: Exception) {}
+                }
             }
         }
     }
@@ -107,7 +124,10 @@ class MainActivity : ComponentActivity() {
         settingsStore = SettingsStore(this)
         loadConfigs()
 
-        val filter = IntentFilter(NaderVpnService.ACTION_STATS)
+        val filter = IntentFilter().apply {
+            addAction(NaderVpnService.ACTION_STATS)
+            addAction(NaderVpnService.ACTION_STATE)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(statsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(statsReceiver, filter)
 
@@ -118,6 +138,35 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme()) {
                     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, containerColor = Color(0xFF0A0A0E)) { padding ->
+                        
+                        // دیالوگ لینک ساب
+                        if (showSubDialog.value) {
+                            var subUrl by remember { mutableStateOf("") }
+                            AlertDialog(
+                                onDismissRequest = { showSubDialog.value = false },
+                                title = { Text("لینک ساب (Subscription)", color = Color.White) },
+                                text = {
+                                    OutlinedTextField(
+                                        value = subUrl,
+                                        onValueChange = { subUrl = it },
+                                        label = { Text("https://...") },
+                                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        showSubDialog.value = false
+                                        scope.launch {
+                                            val success = fetchSubscription(subUrl)
+                                            if (success) snackbarHostState.showSnackbar("کانفیگ‌ها با موفقیت اضافه شدند")
+                                            else snackbarHostState.showSnackbar("خطا در دریافت لینک ساب")
+                                        }
+                                    }) { Text("دریافت", color = Color(0xFF00E5FF)) }
+                                },
+                                containerColor = Color(0xFF1E1E26)
+                            )
+                        }
+
                         when (currentScreen.value) {
                             Screen.Main -> {
                                 MainScreen(
@@ -171,7 +220,8 @@ class MainActivity : ComponentActivity() {
                                                 scope.launch { snackbarHostState.showSnackbar("لینک نامعتبر است") }
                                             }
                                         }
-                                    }
+                                    },
+                                    onAddFromSubscription = { showSubDialog.value = true } // دکمه جدید
                                 )
                             }
                             Screen.Settings -> {
@@ -188,6 +238,40 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // تابع دریافت لینک ساب
+    private suspend fun fetchSubscription(url: String): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                val response = connection.inputStream.bufferedReader().readText()
+                val decoded = android.util.Base64.decode(response, android.util.Base64.DEFAULT).toString(Charsets.UTF_8)
+                
+                val newConfigs = mutableListOf<VpnConfig>()
+                decoded.lines().forEach { line ->
+                    if (line.trim().isNotEmpty()) {
+                        val json = ConfigParser.parseLinkToJson(line.trim())
+                        if (json != null) {
+                            val protocol = if (line.startsWith("vless")) "VLESS" else "VMess"
+                            newConfigs.add(VpnConfig(UUID.randomUUID().toString(), "ساب", protocol, "آدرس سرور", -1L, json))
+                        }
+                    }
+                }
+                
+                if (newConfigs.isNotEmpty()) {
+                    configManager.saveMultipleConfigs(newConfigs)
+                    withContext(Dispatchers.Main) { loadConfigs() }
+                    true
+                } else false
+            } catch (e: Exception) {
+                e.printStackTrace()
+                false
             }
         }
     }
@@ -262,7 +346,6 @@ fun MainScreen(
     val infiniteTransition = rememberInfiniteTransition()
     val scale by infiniteTransition.animateFloat(1f, if (isConnecting) 1.1f else 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse))
 
-    // *** استفاده از عکس پس‌زمینه ***
     Box(modifier = modifier.fillMaxSize()) {
         Image(
             painter = painterResource(id = R.drawable.bg_image),
@@ -270,9 +353,7 @@ fun MainScreen(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-        // یک لایه تیره روی عکس تا نوشته‌ها خوانا باشند
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f))) {
-            
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(modifier = Modifier.height(30.dp))
                 Text("نادِر", fontSize = 42.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
@@ -282,15 +363,8 @@ fun MainScreen(
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp).scale(scale)) {
                     if (isConnecting || isConnected) Box(modifier = Modifier.size(200.dp).clip(CircleShape).background(Brush.radialGradient(colors = listOf(accentTeal.copy(alpha = 0.3f), Color.Transparent))))
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(150.dp).clip(CircleShape).background(Color(0xFF1C1C24)).border(3.dp, Brush.linearGradient(colors = if (isConnected) listOf(accentTeal, Color(0xFF00B4D8)) else listOf(Color(0xFF333333), Color(0xFF555555))), CircleShape)) {
-                        
-                        // *** استفاده از عکس لوگو به جای آیکون قفل ***
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(
-                                painter = painterResource(id = R.drawable.logo_image),
-                                contentDescription = "Logo",
-                                modifier = Modifier.size(60.dp).clip(CircleShape),
-                                contentScale = ContentScale.Crop
-                            )
+                            Image(painter = painterResource(id = R.drawable.logo_image), contentDescription = "Logo", modifier = Modifier.size(60.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(statusText, color = if (isConnected) accentTeal else Color.LightGray, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }

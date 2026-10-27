@@ -26,6 +26,7 @@ class NaderVpnService : VpnService() {
         const val ACTION_DISCONNECT = "ir.iranajavidan.nader.DISCONNECT"
         const val EXTRA_CONFIG = "vpn_config"
         const val ACTION_STATS = "ir.iranajavidan.nader.STATS"
+        const val ACTION_STATE = "ir.iranajavidan.nader.STATE" // اکشن جدید برای وضعیت
         private const val CHANNEL_ID = "nader_vpn"
         private const val NOTIFICATION_ID = 1001
     }
@@ -51,6 +52,7 @@ class NaderVpnService : VpnService() {
         if (running.compareAndSet(false, true).not()) return
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, notification("در حال اتصال..."))
+        sendStateBroadcast("CONNECTING")
 
         scope.launch {
             try {
@@ -68,8 +70,10 @@ class NaderVpnService : VpnService() {
 
                 val xrayJson = prepareXrayConfig(configText)
                 xrayEngine.start(xrayJson, vpnInterface!!.fd) { stats -> broadcastStats(stats) }
+
                 startStatsLoop()
                 updateNotification("نادر متصل است")
+                sendStateBroadcast("CONNECTED") // اعلام اتصال واقعی به UI
 
             } catch (e: Exception) {
                 Log.e("NaderVPN", "خطا", e)
@@ -130,12 +134,17 @@ class NaderVpnService : VpnService() {
         try { sendBroadcast(Intent(ACTION_STATS).apply { putExtra("data", statsJson) }) } catch (e: Exception) {}
     }
 
+    private fun sendStateBroadcast(state: String) {
+        try { sendBroadcast(Intent(ACTION_STATE).apply { putExtra("state", state) }) } catch (e: Exception) {}
+    }
+
     private fun disconnect() {
         if (running.compareAndSet(true, false).not()) return
         disconnectInternal()
     }
 
     private fun disconnectInternal() {
+        sendStateBroadcast("DISCONNECTED")
         scope.launch {
             xrayEngine.stop()
             runCatching { vpnInterface?.close() }

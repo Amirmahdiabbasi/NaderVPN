@@ -44,6 +44,15 @@ class ConfigManager(context: Context) {
         saveAll(configs)
     }
 
+    fun saveMultipleConfigs(newConfigs: List<VpnConfig>) {
+        val configs = getAllConfigs().toMutableList()
+        newConfigs.forEach { newConfig ->
+            configs.removeAll { it.id == newConfig.id || it.jsonConfig == newConfig.jsonConfig }
+            configs.add(0, newConfig)
+        }
+        saveAll(configs)
+    }
+
     fun deleteConfig(id: String) {
         val configs = getAllConfigs().toMutableList()
         configs.removeAll { it.id == id }
