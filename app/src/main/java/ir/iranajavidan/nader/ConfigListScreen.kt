@@ -18,7 +18,7 @@ import ir.iranajavidan.nader.data.VpnConfig
 @Composable
 fun ConfigListScreen(
     configs: List<VpnConfig>, onConfigSelect: (VpnConfig) -> Unit, onConfigDelete: (VpnConfig) -> Unit,
-    onPingTest: (VpnConfig) -> Unit, onBack: () -> Unit, onAddFromClipboard: () -> Unit,
+    onPingTest: (VpnConfig) -> Unit, onConfigExport: (VpnConfig) -> Unit, onBack: () -> Unit, onAddFromClipboard: () -> Unit,
     onAddFromSubscription: () -> Unit, onAddFromQR: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F13))) {
@@ -48,8 +48,9 @@ fun ConfigListScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(config.protocol, color = Color(0xFFFFCA28), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     TextButton(onClick = { onPingTest(config) }) { Text("پینگ", color = Color(0xFF64B5F6), fontSize = 11.sp) }
+                                    TextButton(onClick = { onConfigExport(config) }) { Text("کپی", color = Color(0xFF81C784), fontSize = 11.sp) }
                                     TextButton(onClick = { onConfigDelete(config) }) { Text("حذف", color = Color(0xFFCF6679), fontSize = 11.sp) }
                                     TextButton(onClick = { onConfigSelect(config) }) { Text("اتصال", color = Color(0xFF00E5FF), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                 }

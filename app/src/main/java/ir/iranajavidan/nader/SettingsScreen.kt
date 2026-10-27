@@ -16,11 +16,7 @@ import androidx.compose.ui.unit.sp
 import ir.iranajavidan.nader.data.SettingsStore
 
 @Composable
-fun SettingsScreen(
-    settings: SettingsStore,
-    onBack: () -> Unit,
-    onSave: () -> Unit
-) {
+fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit, onSave: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0F0F13)).verticalScroll(rememberScrollState())) {
         Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1E26)).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← بازگشت", color = Color(0xFF00E5FF)) }
@@ -29,19 +25,38 @@ fun SettingsScreen(
         }
 
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            
+            // مسیریابی هوشمند
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("مسیریابی هوشمند (Routing)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("عبور ندادن شبکه محلی (LAN)", color = Color.LightGray, fontSize = 14.sp)
+                        Switch(checked = settings.bypassLan, onCheckedChange = { settings.bypassLan = it })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("عبور ندادن سایت‌های ایرانی", color = Color.LightGray, fontSize = 14.sp)
+                        Switch(checked = settings.bypassIran, onCheckedChange = { settings.bypassIran = it })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("عبور ندادن تبلیغات", color = Color.LightGray, fontSize = 14.sp)
+                        Switch(checked = settings.bypassAds, onCheckedChange = { settings.bypassAds = it })
+                    }
+                }
+            }
+
+            // شبکه و DNS
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("شبکه و DNS", color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(value = settings.dnsServers, onValueChange = { settings.dnsServers = it }, label = { Text("DNS") }, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("عبور ندادن ترافیک LAN و ایران", color = Color.LightGray, fontSize = 14.sp)
-                        Switch(checked = settings.bypassLan, onCheckedChange = { settings.bypassLan = it })
-                    }
                 }
             }
 
+            // Sniffing
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("شناسایی دامنه (Sniffing)", color = Color.White, fontWeight = FontWeight.Bold)
@@ -49,17 +64,6 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("فعال‌سازی (لازم برای تلگرام)", color = Color.LightGray, fontSize = 14.sp)
                         Switch(checked = settings.enableSniffing, onCheckedChange = { settings.enableSniffing = it })
-                    }
-                }
-            }
-
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E26)), shape = RoundedCornerShape(12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("تنظیمات Mux", color = Color.White, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("فعال‌سازی Mux", color = Color.LightGray, fontSize = 14.sp)
-                        Switch(checked = settings.enableMux, onCheckedChange = { settings.enableMux = it })
                     }
                 }
             }

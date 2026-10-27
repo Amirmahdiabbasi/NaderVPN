@@ -80,6 +80,7 @@ class NaderVpnService : VpnService() {
         val dnsList = JSONArray()
         settingsStore.dnsServers.split(",").forEach { dnsList.put(it.trim()) }
         xrayJson.put("dns", JSONObject().put("servers", dnsList))
+        
         val inbounds = xrayJson.optJSONArray("inbounds") ?: JSONArray()
         for (i in 0 until inbounds.length()) {
             if (settingsStore.enableSniffing) {
@@ -87,10 +88,35 @@ class NaderVpnService : VpnService() {
             }
         }
         xrayJson.put("inbounds", inbounds)
+
+        // *** اعمال قوانین مسیریابی (Routing Rules) ***
         val routing = JSONObject().put("domainStrategy", settingsStore.domainStrategy)
-        if (settingsStore.bypassLan) {
-            routing.put("rules", JSONArray().apply { put(JSONObject().apply { put("type", "field"); put("outboundTag", "direct"); put("ip", JSONArray().apply { put("geoip:private"); put("geoip:ir") }); put("domain", JSONArray().apply { put("geosite:private"); put("geosite:category-ir") }) }) })
+        val rules = JSONArray()
+
+        if (settingsStore.bypassAds) {
+            rules.put(JSONObject().apply {
+                put("type", "field"); put("outboundTag", "block")
+                put("domain", JSONArray().apply { put("geosite:category-ads-all") })
+            })
         }
+        
+        if (settingsStore.bypassIran) {
+            rules.put(JSONObject().apply {
+                put("type", "field"); put("outboundTag", "direct")
+                put("ip", JSONArray().apply { put("geoip:ir") })
+                put("domain", JSONArray().apply { put("geosite:category-ir") })
+            })
+        }
+
+        if (settingsStore.bypassLan) {
+            rules.put(JSONObject().apply {
+                put("type", "field"); put("outboundTag", "direct")
+                put("ip", JSONArray().apply { put("geoip:private") })
+                put("domain", JSONArray().apply { put("geosite:private") })
+            })
+        }
+
+        routing.put("rules", rules)
         xrayJson.put("routing", routing)
         return xrayJson.toString()
     }
