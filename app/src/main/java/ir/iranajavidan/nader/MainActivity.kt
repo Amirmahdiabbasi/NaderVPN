@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
                 }
                 NaderVpnService.ACTION_STATE -> {
                     val state = intent.getStringExtra("state")
-                    if (state == "CONNECTED") { isConnected.value = true; isConnecting.value = false; statusText.value = "متصل" }
+                    if (state == "CONNECTED") { isConnecting.value = true; statusText.value = "در حال اتصال..." }
                     else if (state == "DISCONNECTED") { isConnected.value = false; isConnecting.value = false; statusText.value = "برای اتصال لمس کنید" }
                 }
             }
@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
     private fun loadConfigs() { configs.value = configManager.getAllConfigs(); if (selectedConfig.value == null && configs.value.isNotEmpty()) selectedConfig.value = configs.value.first() }
     private fun formatSpeed(bytesPerSec: Double): String = when { bytesPerSec > 1048576 -> String.format(Locale.US, "%.2f", bytesPerSec / 1048576); bytesPerSec > 1024 -> String.format(Locale.US, "%.2f", bytesPerSec / 1024); else -> String.format(Locale.US, "%.0f", bytesPerSec) }
     private fun requestConnect() { if (selectedConfig.value == null) { statusText.value = "ابتدا یک کانفیگ انتخاب کنید"; return }; isConnecting.value = true; statusText.value = "در حال اتصال..."; val intent = VpnService.prepare(this); if (intent != null) vpnPermission.launch(intent) else connect() }
-    private fun connect() { statusText.value = "در حال اتصال..."; val intent = Intent(this, NaderVpnService::class.java).apply { action = NaderVpnService.ACTION_CONNECT; putExtra(NaderVpnService.EXTRA_CONFIG, selectedConfig.value?.jsonConfig ?: "{}"); putExtra("config_name", selectedConfig.value?.name) }; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent) }
+    private fun connect() { statusText.value = "در حال اتصال..."; isConnecting.value = true; val intent = Intent(this, NaderVpnService::class.java).apply { action = NaderVpnService.ACTION_CONNECT; putExtra(NaderVpnService.EXTRA_CONFIG, selectedConfig.value?.jsonConfig ?: "{}"); putExtra("config_name", selectedConfig.value?.name) }; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent) }
     private fun disconnect() { statusText.value = "در حال قطع..."; val intent = Intent(this, NaderVpnService::class.java).apply { action = NaderVpnService.ACTION_DISCONNECT }; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startService(intent) else startService(intent); downloadSpeed.value = "0.0"; uploadSpeed.value = "0.0"; lastDownlink = 0L; lastUplink = 0L; lastTime = 0L }
     override fun onDestroy() { super.onDestroy(); try { unregisterReceiver(statsReceiver) } catch (e: Exception) {} }
 }

@@ -86,6 +86,7 @@ class NaderVpnService : VpnService() {
                 Log.e("NaderVPN", "خطا", e)
                 running.set(false)
                 scope.launch(Dispatchers.Main) { Toast.makeText(this@NaderVpnService, "خطا: ${e.message}", Toast.LENGTH_LONG).show() }
+                sendStateBroadcast("FAILED")
                 disconnectInternal()
             }
         }
