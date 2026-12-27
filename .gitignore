@@ -1,3 +1,11 @@
-
-app/libs/libXray.aar
-libXray.aar
+*.keystore
+*.jks
+keystore.properties
+local.properties
+.gradle/
+build/
+**/build/
+.idea/
+.env
+.env.*
+!.env.example
