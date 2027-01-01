@@ -14,6 +14,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # فایل app/libs/libv2ray.aar در .gitattributes با Git LFS مشخص شده است
+          lfs: true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -21,36 +24,69 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # gradlew این پروژه یک launcher مخصوص AndroidIDE است که به دستور gradle سیستم وابسته است
+      # (gradle-wrapper.jar وجود ندارد)؛ پس Gradle 8.9 را همانند gradle-wrapper.properties نصب می‌کنیم.
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         run: |
-          # نسخه 34.0.0 وجود ندارد، از 34.0.0 استفاده نمی‌کنیم. 
-          # AGP خودش نسخه سازگار را انتخاب می‌کند یا از 33.0.2 استفاده می‌کنیم.
+          # پروژه compileSdk = 35 دارد و AGP 8.5.2 به‌صورت پیش‌فرض از build-tools 34.0.0 استفاده می‌کند
           sdkmanager "platform-tools" \
-                     "platforms;android-34" \
-                     "build-tools;33.0.2"
+                     "platforms;android-35" \
+                     "build-tools;34.0.0"
           yes | sdkmanager --licenses || true
 
-      - name: Check libXray
+      - name: Verify libv2ray.aar
         run: |
-          # بررسی مسیر فایل در پوشه libs
-          if [ -f libs/libXray.aar ]; then
-            echo "libXray.aar found in libs/"
-            unzip -t libs/libXray.aar
-          elif [ -f libXray.aar ]; then
-            echo "libXray.aar found in root"
-            unzip -t libXray.aar
-          else
-            echo "ERROR: libXray.aar not found anywhere!"
+          AAR="app/libs/libv2ray.aar"
+          if [ ! -f "$AAR" ]; then
+            echo "ERROR: $AAR not found!"
             exit 1
+          fi
+          SIZE=$(stat -c%s "$AAR")
+          echo "libv2ray.aar size: $SIZE bytes"
+          if [ "$SIZE" -lt 1000000 ]; then
+            echo "ERROR: $AAR looks like a Git LFS pointer, not the real AAR."
+            echo "Check that libv2ray.aar is pushed to LFS and checkout used lfs: true."
+            head -5 "$AAR"
+            exit 1
+          fi
+          unzip -t "$AAR" > /dev/null
+          echo "libv2ray.aar OK"
+
+      - name: Ensure signing keystore
+        run: |
+          # app/nader-release.keystore در .gitignore است؛ اگر در ریپو نبود یک keystore موقت برای CI می‌سازیم
+          # (همان alias و رمزهایی که در app/build.gradle.kts تعریف شده‌اند)
+          KEYSTORE="app/nader-release.keystore"
+          if [ ! -f "$KEYSTORE" ]; then
+            echo "Keystore not found. Generating temporary CI keystore..."
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -storepass nader123 -keypass nader123 \
+              -alias nader -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=NaderVPN, O=Nader, C=IR"
+          else
+            echo "Using existing $KEYSTORE"
           fi
 
       - name: Build Debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --console=plain --stacktrace
+          # AGP 8.5.2 رسماً تا compileSdk 34 تست شده؛ این پرچم هشدار مربوط به compileSdk 35 را خاموش می‌کند
+          gradle assembleDebug --no-daemon --console=plain --stacktrace \
+            -Pandroid.suppressUnsupportedCompileSdk=35
+
+      - name: List APKs
+        run: |
+          ls -lh app/build/outputs/apk/debug/
+          sha256sum app/build/outputs/apk/debug/*.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -19,16 +19,55 @@ object XrayCore {
     private var isInitialized = AtomicBoolean(false)
     private var coreController: CoreController? = null
 
+    // فایل لاگ هسته (بخش log در کانفیگ Xray) و آفست خوانده‌شده تا فقط خطوط جدید اضافه شوند
+    private var coreLogFile: File? = null
+    private var coreLogOffset: Long = 0L
+
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs
 
+    @Synchronized
     private fun addLog(message: String) {
         val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
-        _logs.value = (_logs.value + "[$time] $message").takeLast(200)
+        _logs.value = (_logs.value + "[$time] $message").takeLast(500)
         Log.d("XrayCoreLog", message)
     }
 
+    /** مسیر فایل لاگ هسته؛ در کانفیگ Xray به عنوان log.error استفاده می‌شود. */
+    fun coreLogPath(): String = coreLogFile?.absolutePath ?: ""
+
+    /** پاک کردن فایل لاگ هسته قبل از هر تلاش اتصال. */
+    @Synchronized
+    fun resetCoreLog() {
+        try { coreLogFile?.delete() } catch (_: Throwable) {}
+        coreLogOffset = 0L
+    }
+
+    /**
+     * خواندن خطوط جدید فایل لاگ هسته و افزودن آن‌ها به XrayCore.logs.
+     * باید از ترد پس‌زمینه (IO) صدا زده شود، نه از UI thread.
+     */
+    @Synchronized
+    fun refreshCoreLogs() {
+        val file = coreLogFile ?: return
+        try {
+            if (!file.exists()) return
+            val bytes = file.readBytes()
+            if (bytes.size < coreLogOffset) coreLogOffset = 0L // فایل کوتاه‌تر شده (پاک/بازنویسی شده)
+            if (bytes.size <= coreLogOffset) return
+            val start = coreLogOffset.toInt()
+            val newText = String(bytes, start, bytes.size - start, Charsets.UTF_8)
+            coreLogOffset = bytes.size.toLong()
+            val lines = newText.split('\n').map { it.trimEnd('\r') }.filter { it.isNotBlank() }
+            // لاگ debug می‌تواند طولانی باشد؛ فقط بخش جدید را (با سقف) به لیست اضافه می‌کنیم
+            lines.takeLast(200).forEach { line -> addLog("[core] $line") }
+        } catch (e: Throwable) {
+            addLog("خطا در خواندن لاگ هسته: ${e.message}")
+        }
+    }
+
     fun init(context: Context) {
+        coreLogFile = File(context.filesDir, "xray-error.log")
         if (isInitialized.compareAndSet(false, true)) {
             try {
                 Seq.setContext(context.applicationContext)
@@ -64,18 +103,23 @@ object XrayCore {
             }
             coreController?.startLoop(xrayJson, tunFd)
             addLog("اتصال Xray برقرار شد.")
+            refreshCoreLogs()
             true
         } catch (e: Throwable) {
             addLog("خطا در اتصال: ${e.message}")
+            refreshCoreLogs()
             false
         }
     }
 
     fun stop() {
-        try { 
-            coreController?.stopLoop() 
+        try {
+            coreController?.stopLoop()
             addLog("اتصال Xray قطع شد.")
-        } catch (e: Throwable) {}
+        } catch (e: Throwable) {
+            addLog("خطا در قطع اتصال: ${e.message}")
+        }
+        refreshCoreLogs()
         coreController = null
     }
 

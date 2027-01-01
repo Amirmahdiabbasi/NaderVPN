@@ -98,9 +98,18 @@ class NaderVpnService : VpnService() {
     }
 
     private fun prepareXrayConfig(configText: String): String {
+        // لاگ تلاش قبلی پاک شود تا فقط خطاهای همین تلاش قابل مشاهده باشد
+        XrayCore.resetCoreLog()
+
         val cleanConfig = configText.replace("\uFEFF", "").replace("\u200B", "").replace("\r", "").replace("\n", "").trim()
         val xrayJson = try { JSONObject(cleanConfig) } catch (e: Throwable) { throw Exception("فرمت JSON نامعتبر است") }
-        
+
+        // ثبت لاگ واقعی هستهٔ Xray در فایل قابل‌خواندن توسط اپ
+        xrayJson.put("log", JSONObject().apply {
+            put("loglevel", "debug")
+            put("error", XrayCore.coreLogPath())
+        })
+
         xrayJson.remove("inbounds") 
         xrayJson.remove("dns")
         
@@ -128,7 +137,7 @@ class NaderVpnService : VpnService() {
         return xrayJson.toString()
     }
 
-    private fun startStatsLoop() { scope.launch { while (running.get()) { try { XrayCore.getStats()?.let { broadcastStats(it) } } catch (e: Throwable) {}; kotlinx.coroutines.delay(1000) } } }
+    private fun startStatsLoop() { scope.launch { while (running.get()) { try { XrayCore.getStats()?.let { broadcastStats(it) }; XrayCore.refreshCoreLogs() } catch (e: Throwable) {}; kotlinx.coroutines.delay(1000) } } }
     private fun broadcastStats(statsJson: String) { try { sendBroadcast(Intent(ACTION_STATS).apply { putExtra("data", statsJson) }) } catch (e: Throwable) {} }
     private fun sendStateBroadcast(state: String) { try { sendBroadcast(Intent(ACTION_STATE).apply { putExtra("state", state) }) } catch (e: Throwable) {} }
     

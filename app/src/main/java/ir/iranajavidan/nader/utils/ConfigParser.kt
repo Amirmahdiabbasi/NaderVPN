@@ -23,7 +23,9 @@ object ConfigParser {
     private fun parseVless(link: String): String {
         val uri = Uri.parse(link)
         val q = uri.queryParameterNames.associateWith { uri.getQueryParameter(it)?.trim() ?: "" }
-        val user = JSONObject().put("id", uri.userInfo?.trim() ?: "").put("encryption", q["encryption"] ?: "none")
+        // در VLESS فیلد encryption الزامی است؛ اگر خالی/ناموجود بود باید "none" باشد
+        val encryption = q["encryption"]?.trim()?.takeIf { it.isNotEmpty() } ?: "none"
+        val user = JSONObject().put("id", uri.userInfo?.trim() ?: "").put("encryption", encryption)
         if (!q["flow"].isNullOrEmpty()) user.put("flow", q["flow"])
         val vnext = JSONObject().put("address", uri.host?.trim() ?: "").put("port", if (uri.port != -1) uri.port else 443).put("users", JSONArray().put(user))
         val stream = JSONObject().put("network", q["type"] ?: "tcp").put("security", q["security"] ?: "none")
